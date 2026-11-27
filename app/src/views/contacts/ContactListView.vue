@@ -7,6 +7,7 @@
  */
 import Avatar from 'primevue/avatar'
 import Button from 'primevue/button'
+import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
@@ -173,6 +174,15 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       </template>
     </Field>
 
+    <!-- A badge rather than a check mark: "Company" / "Person" reads at a
+         glance, where a boolean cell would leave the user to guess which way
+         round an unticked box goes. -->
+    <Field name="is_company" label="Type" sortable :width="10">
+      <template #default="{ value }">
+        <Tag :value="value ? 'Company' : 'Person'" :severity="value ? 'info' : 'secondary'" />
+      </template>
+    </Field>
+
     <Field name="email" label="Email" sortable>
       <template #default="{ value }">
         <a v-if="value" :href="`mailto:${value}`" class="link">{{ value }}</a>
@@ -189,6 +199,10 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     </Field>
 
     <Field name="city" label="City" sortable />
+
+    <!-- Companies only, so mostly empty on a mixed list: off until ticked in
+         the cog. The backend does not whitelist it in `?ordering=`. -->
+    <Field name="vat" label="VAT" :default-display="false" />
 
     <!-- A relation: the backend cannot order on it. -->
     <Field name="tags" widget="many2many_tags" label="Tags" />
