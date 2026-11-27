@@ -90,9 +90,10 @@ export const CONTACT_LIST_FIELDS = [
  * Fields the backend accepts in `?ordering=`, restricted to the columns this
  * application actually displays. `tags` is deliberately absent: the backend
  * resolves every ordering field through `model._meta.get_field()`, which a
- * relation would not survive.
+ * relation would not survive. `vat` is absent too: the backend does not
+ * whitelist it.
  */
-export const CONTACT_SORTABLE = ['display_name', 'email', 'city'] as const
+export const CONTACT_SORTABLE = ['display_name', 'is_company', 'email', 'city'] as const
 
 /**
  * A `type` and not an `interface`: only type aliases get the implicit index
