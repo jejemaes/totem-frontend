@@ -92,7 +92,7 @@ export const ACCOUNT_CATEGORY_RELATION_FIELDS = [
 
 /**
  * The loader of a category dropdown over EVERY account: `RelationFetch`
- * shaped, for a filter -- an invoice list spans all the accounts, so narrowing
+ * shaped, for a filter -- an expense list spans all the accounts, so narrowing
  * it to one would hide categories its rows carry.
  */
 export function searchAccountCategories(

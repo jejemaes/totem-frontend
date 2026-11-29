@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /*
- * The payments of ONE invoice, under its form: a table, a "Register payment"
+ * The payments of ONE expense, under its form: a table, a "Register payment"
  * button, and the payment form in a Dialog -- the BudgetLineListView pattern,
  * remounted per open through `dialogKey`.
  *
- * Over the invoice's own route (`/{id}/payments/`), which answers EVERY
+ * Over the expense's own route (`/{id}/payments/`), which answers EVERY
  * payment as a bare array: `fetchPage` wraps it as the one page <ListView>
  * expects, with no paginator and no header sort -- the backend sends them
- * latest first, and an invoice has a handful.
+ * latest first, and an expense has a handful.
  *
  * The route lists the DONE payments only, so there is no state column: every
  * row is paid. Its DELETE CANCELS a payment -- it stays, `cancelled`, and
@@ -15,13 +15,13 @@
  * rather than DeleteButton, whose "Delete" / "Cancel" buttons would read
  * backwards here.
  *
- * Writing a payment is UPDATING the invoice, server-side, so the edit and
- * cancel buttons and the Register button need `totem.invoice.update`, not a
- * `totem.payment.*` scope. Every write also changes the invoice's paid
+ * Writing a payment is UPDATING the expense, server-side, so the edit and
+ * cancel buttons and the Register button need `totem.expense.update`, not a
+ * `totem.payment.*` scope. Every write also changes the expense's paid
  * amounts: `changed` tells the form framing this list to refresh them.
  *
- * `disabled` greys every write while the invoice form holds unsaved edits:
- * refreshing the invoice after a payment would discard them, as a record
+ * `disabled` greys every write while the expense form holds unsaved edits:
+ * refreshing the expense after a payment would discard them, as a record
  * action's reload would.
  */
 import Button from 'primevue/button'
@@ -39,40 +39,40 @@ import ListView from '@/components/list/ListView.vue'
 import type { Amount } from '@/resources/accounts'
 import type { CurrencyCode } from '@/resources/currencies'
 import {
-  cancelInvoicePayment,
-  listInvoicePayments,
-  type InvoicePaymentDetail,
-} from '@/resources/invoices'
+  cancelExpensePayment,
+  listExpensePayments,
+  type ExpensePaymentDetail,
+} from '@/resources/expenses'
 import { displayPaymentMethod } from '@/resources/paymentMethods'
 
-import InvoicePaymentFormView from './InvoicePaymentFormView.vue'
+import ExpensePaymentFormView from './ExpensePaymentFormView.vue'
 
 const props = defineProps<{
-  invoiceId: string
-  /** Handed to a new payment: see InvoicePaymentFormView. */
+  expenseId: string
+  /** Handed to a new payment: see ExpensePaymentFormView. */
   currencyCode: CurrencyCode | null
   residual: Amount | null
-  /** The invoice form is dirty: no write until it is saved. */
+  /** The expense form is dirty: no write until it is saved. */
   disabled?: boolean
 }>()
 
 const emit = defineEmits<{
-  /** A payment was registered, edited or cancelled: the invoice's totals moved. */
+  /** A payment was registered, edited or cancelled: the expense's totals moved. */
   changed: []
 }>()
 
 /** A computed, not a bare `can()` call: see ContactListView. */
-const canWrite = computed(() => can('totem.invoice.update'))
+const canWrite = computed(() => can('totem.expense.update'))
 
 /** The whole list, as the one page ListView expects. */
-async function fetchPage(_query: unknown, signal: AbortSignal): Promise<Page<InvoicePaymentDetail>> {
-  const results = await listInvoicePayments(props.invoiceId, signal)
+async function fetchPage(_query: unknown, signal: AbortSignal): Promise<Page<ExpensePaymentDetail>> {
+  const results = await listExpensePayments(props.expenseId, signal)
   return { count: results.length, next: null, previous: null, results }
 }
 
 /** A <Field> slot is handed a generic row: the helpers below want a payment. */
-function payment(row: ListRow): InvoicePaymentDetail {
-  return row as InvoicePaymentDetail
+function payment(row: ListRow): ExpensePaymentDetail {
+  return row as ExpensePaymentDetail
 }
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
@@ -84,10 +84,10 @@ const list = useTemplateRef<{ reload(): Promise<void> }>('list')
  */
 const dialogVisible = ref(false)
 const dialogKey = ref(0)
-const editing = ref<InvoicePaymentDetail | null>(null)
+const editing = ref<ExpensePaymentDetail | null>(null)
 const dialogTitle = ref('')
 
-function openForm(row: InvoicePaymentDetail | null): void {
+function openForm(row: ExpensePaymentDetail | null): void {
   editing.value = row
   dialogKey.value += 1
   dialogVisible.value = true
@@ -104,7 +104,7 @@ const confirm = useConfirm()
 const cancelError = ref<string | null>(null)
 
 /** Asks first: a cancelled payment cannot be brought back from this screen. */
-function askCancel(row: InvoicePaymentDetail): void {
+function askCancel(row: ExpensePaymentDetail): void {
   confirm.require({
     header: 'Cancel this payment?',
     message: 'It will no longer count as paid, and its amount will be due again.',
@@ -115,10 +115,10 @@ function askCancel(row: InvoicePaymentDetail): void {
   })
 }
 
-async function cancelPayment(row: InvoicePaymentDetail): Promise<void> {
+async function cancelPayment(row: ExpensePaymentDetail): Promise<void> {
   cancelError.value = null
   try {
-    await cancelInvoicePayment(props.invoiceId, row.id)
+    await cancelExpensePayment(props.expenseId, row.id)
     void list.value?.reload()
     emit('changed')
   } catch (caught) {
@@ -129,7 +129,7 @@ async function cancelPayment(row: InvoicePaymentDetail): Promise<void> {
 </script>
 
 <template>
-  <div class="invoice-payments">
+  <div class="expense-payments">
     <Message v-if="cancelError" severity="error" closable @close="cancelError = null">
       {{ cancelError }}
     </Message>
@@ -187,7 +187,7 @@ async function cancelPayment(row: InvoicePaymentDetail): Promise<void> {
       </template>
     </ListView>
 
-    <div v-if="canWrite" class="invoice-payments__footer">
+    <div v-if="canWrite" class="expense-payments__footer">
       <Button
         label="Register payment"
         icon="pi pi-plus"
@@ -196,8 +196,8 @@ async function cancelPayment(row: InvoicePaymentDetail): Promise<void> {
         :disabled="disabled"
         @click="openForm(null)"
       />
-      <small v-if="disabled" class="invoice-payments__hint">
-        Save the invoice first.
+      <small v-if="disabled" class="expense-payments__hint">
+        Save the expense first.
       </small>
     </div>
 
@@ -207,9 +207,9 @@ async function cancelPayment(row: InvoicePaymentDetail): Promise<void> {
       :header="dialogTitle"
       :style="{ width: '36rem' }"
     >
-      <InvoicePaymentFormView
+      <ExpensePaymentFormView
         :key="dialogKey"
-        :invoice-id="invoiceId"
+        :expense-id="expenseId"
         :payment="editing"
         :currency-code="currencyCode"
         :residual="residual"
@@ -222,18 +222,18 @@ async function cancelPayment(row: InvoicePaymentDetail): Promise<void> {
 </template>
 
 <style scoped>
-.invoice-payments {
+.expense-payments {
   display: grid;
   gap: 0.5rem;
 }
 
-.invoice-payments__footer {
+.expense-payments__footer {
   display: flex;
   align-items: center;
   gap: 0.75rem;
 }
 
-.invoice-payments__hint {
+.expense-payments__hint {
   color: var(--app-muted);
 }
 </style>

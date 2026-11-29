@@ -15,8 +15,8 @@ import AccountsPage from '@/pages/accounting/AccountsPage.vue'
 import BudgetChartPage from '@/pages/accounting/BudgetChartPage.vue'
 import BudgetPage from '@/pages/accounting/BudgetPage.vue'
 import BudgetsPage from '@/pages/accounting/BudgetsPage.vue'
-import InvoicePage from '@/pages/accounting/InvoicePage.vue'
-import InvoicesPage from '@/pages/accounting/InvoicesPage.vue'
+import ExpensePage from '@/pages/accounting/ExpensePage.vue'
+import ExpensesPage from '@/pages/accounting/ExpensesPage.vue'
 import PaymentPage from '@/pages/accounting/PaymentPage.vue'
 import PaymentsPage from '@/pages/accounting/PaymentsPage.vue'
 import ContactPage from '@/pages/contacts/ContactPage.vue'
@@ -241,24 +241,24 @@ export const router = createRouter({
           meta: { title: 'Budget chart', permissions: ['totem.budget.read'] },
         },
         {
-          path: 'accounting/invoices',
-          name: 'accounting-invoices',
-          component: InvoicesPage,
-          meta: { title: 'Invoices', permissions: ['totem.invoice.read'] },
+          path: 'accounting/expenses',
+          name: 'accounting-expenses',
+          component: ExpensesPage,
+          meta: { title: 'Expenses', permissions: ['totem.expense.read'] },
         },
         {
-          path: 'accounting/invoices/new',
-          name: 'accounting-invoice-create',
-          component: InvoicePage,
-          meta: { title: 'New invoice', permissions: ['totem.invoice.create'] },
+          path: 'accounting/expenses/new',
+          name: 'accounting-expense-create',
+          component: ExpensePage,
+          meta: { title: 'New expense', permissions: ['totem.expense.create'] },
         },
         {
-          path: 'accounting/invoices/:id',
-          name: 'accounting-invoice-edit',
-          component: InvoicePage,
+          path: 'accounting/expenses/:id',
+          name: 'accounting-expense-edit',
+          component: ExpensePage,
           meta: {
-            title: 'Edit invoice',
-            permissions: ['totem.invoice.read', 'totem.invoice.update'],
+            title: 'Edit expense',
+            permissions: ['totem.expense.read', 'totem.expense.update'],
           },
         },
         // The path drops the API's `/payment/` prefix: the screen lives with

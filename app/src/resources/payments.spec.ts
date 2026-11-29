@@ -3,26 +3,26 @@ import { describe, expect, it } from 'vitest'
 import { isPaymentDeletable, paymentTargetPayload } from './payments'
 
 describe('paymentTargetPayload', () => {
-  it('sends the invoice with an invoice target', () => {
-    expect(paymentTargetPayload({ target_type: 'invoice', invoice: 'I1' })).toEqual({
-      target_type: 'invoice',
-      invoice: 'I1',
+  it('sends the expense with an expense target', () => {
+    expect(paymentTargetPayload({ target_type: 'expense', expense: 'I1' })).toEqual({
+      target_type: 'expense',
+      expense: 'I1',
     })
   })
 
-  it('clears an invoice still picked once the target is none', () => {
-    expect(paymentTargetPayload({ target_type: null, invoice: 'I1' })).toEqual({
+  it('clears an expense still picked once the target is none', () => {
+    expect(paymentTargetPayload({ target_type: null, expense: 'I1' })).toEqual({
       target_type: null,
-      invoice: null,
+      expense: null,
     })
     expect(paymentTargetPayload({ target_type: '' })).toEqual({
       target_type: null,
-      invoice: null,
+      expense: null,
     })
   })
 
-  it('leaves the target out of a PATCH changing the invoice only', () => {
-    expect(paymentTargetPayload({ invoice: 'I2' })).toEqual({ invoice: 'I2' })
+  it('leaves the target out of a PATCH changing the expense only', () => {
+    expect(paymentTargetPayload({ expense: 'I2' })).toEqual({ expense: 'I2' })
   })
 
   it('sends nothing when neither key was edited', () => {

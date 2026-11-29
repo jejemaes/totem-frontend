@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /*
- * /accounting/invoices/new and /accounting/invoices/:id: the page chrome around
- * InvoiceFormView, and where its events become navigation.
+ * /accounting/expenses/new and /accounting/expenses/:id: the page chrome around
+ * ExpenseFormView, and where its events become navigation.
  */
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import type { InvoiceDetail } from '@/resources/invoices'
-import InvoiceFormView from '@/views/accounting/InvoiceFormView.vue'
+import type { ExpenseDetail } from '@/resources/expenses'
+import ExpenseFormView from '@/views/accounting/ExpenseFormView.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,17 +21,17 @@ const title = ref('')
  * `replace`, so Back skips the blank create form and lands on the list, with
  * the query string it came with.
  */
-function onSaved(invoice: InvoiceDetail, mode: 'create' | 'edit'): void {
+function onSaved(expense: ExpenseDetail, mode: 'create' | 'edit'): void {
   if (mode !== 'create') return
   void router.replace({
-    name: 'accounting-invoice-edit',
-    params: { id: String(invoice.id) },
+    name: 'accounting-expense-edit',
+    params: { id: String(expense.id) },
     query: route.query,
   })
 }
 
 function backToList(): void {
-  void router.push({ name: 'accounting-invoices', query: route.query })
+  void router.push({ name: 'accounting-expenses', query: route.query })
 }
 </script>
 
@@ -43,7 +43,7 @@ function backToList(): void {
       </div>
     </header>
 
-    <InvoiceFormView
+    <ExpenseFormView
       :id="id"
       @saved="onSaved"
       @cancel="backToList"
