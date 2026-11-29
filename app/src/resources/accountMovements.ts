@@ -18,7 +18,7 @@ import { fetchList, type ListQuery, type Page } from '@/api/list'
 import type { AccountCategoryRef } from './accountCategories'
 import type { AccountRef, Amount } from './accounts'
 import type { ContactRef } from './contacts'
-import type { InvoiceRef } from './invoices'
+import type { ExpenseRef } from './expenses'
 
 /** One row of the list. Relations are read as nested objects and written as ids. */
 export type AccountMovementRow = {
@@ -139,16 +139,16 @@ export function groupAccountMovements(
  * The kind of document a movement was booked from, by one of its payments.
  * The backend's `MovementOriginType`.
  */
-export type MovementOriginType = 'invoice'
+export type MovementOriginType = 'expense'
 
 /** What GET /accounting/movements/{id}/ returns. */
 export type AccountMovementDetail = AccountMovementRow & {
   account: AccountRef
   description: string | null
-  /** An invoice or order number. */
+  /** An expense or order number. */
   reference: string | null
-  /** The invoice it was booked from, when `origin_type` is `invoice`. */
-  invoice: InvoiceRef | null
+  /** The expense it was booked from, when `origin_type` is `expense`. */
+  expense: ExpenseRef | null
   create_date: string
   update_date: string
 }

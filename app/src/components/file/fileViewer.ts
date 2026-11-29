@@ -2,7 +2,7 @@
  * How FileViewer draws a document it knows only by URL: as an image, through
  * the PDF viewer, or as an icon with links.
  *
- * The MIMETYPE decides, when the caller has one -- an invoice carries
+ * The MIMETYPE decides, when the caller has one -- an expense carries
  * `file_mimetype`, stored at upload "for the viewer to pick". The URL is a
  * fallback only: a private file's is signed (`?signature=…&expires=…`), and
  * its path is whatever the storage named it. Asking the server instead (a

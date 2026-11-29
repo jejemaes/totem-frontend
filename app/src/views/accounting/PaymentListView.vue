@@ -28,7 +28,7 @@ import ListView from '@/components/list/ListView.vue'
 import { useFilter } from '@/composables/useFilter'
 import { contactDisplayNames, displayContact, searchContacts } from '@/resources/contacts'
 import { formatMonetary } from '@/resources/currencies'
-import { displayInvoice, invoiceDisplayNames, searchInvoices } from '@/resources/invoices'
+import { displayExpense, expenseDisplayNames, searchExpenses } from '@/resources/expenses'
 import {
   displayPaymentMethod,
   paymentMethodDisplayNames,
@@ -130,16 +130,16 @@ const FILTER_FIELDS: FilterFields = {
     nullLabel: 'No document',
     options: { choices: [...PAYMENT_TARGET_TYPE_CHOICES] },
   },
-  invoice: {
+  expense: {
     type: 'many2one',
     widget: 'many2many_tags',
-    label: 'Invoice',
-    help_text: 'Keep the payments settling these invoices.',
+    label: 'Expense',
+    help_text: 'Keep the payments settling these expenses.',
     options: {
-      fetch: searchInvoices,
-      resolve: invoiceDisplayNames,
-      relationDisplay: displayInvoice,
-      permission: 'totem.invoice.read',
+      fetch: searchExpenses,
+      resolve: expenseDisplayNames,
+      relationDisplay: displayExpense,
+      permission: 'totem.expense.read',
     },
   },
   // Calendar days, both INCLUSIVE: the backend compares with gte / lte on a
@@ -312,13 +312,13 @@ function signedAmount(row: PaymentRow): string {
       :options="{ choices: [...PAYMENT_TARGET_TYPE_CHOICES] }"
     />
 
-    <!-- Labelled like the invoice filter's chips: number and name. -->
+    <!-- Labelled like the expense filter's chips: number and name. -->
     <Field
-      name="invoice"
+      name="expense"
       widget="many2one"
-      label="Invoice"
+      label="Expense"
       :width="18"
-      :options="{ relationDisplay: displayInvoice }"
+      :options="{ relationDisplay: displayExpense }"
     />
 
     <Field

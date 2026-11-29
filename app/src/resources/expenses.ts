@@ -1,19 +1,19 @@
 /**
- * /api/v1/accounting/invoices/ -- the supplier invoices: what we owe a contact,
- * booked on one of our accounts.
+ * /api/v1/accounting/expenses/ -- what we spend: what we owe a supplier for its
+ * invoice or a receipt, booked on one of our accounts.
  *
- * A full CRUD resource, each verb behind its own `totem.invoice.*` scope, with
+ * A full CRUD resource, each verb behind its own `totem.expense.*` scope, with
  * two shapes worth knowing:
  *
  * - The CREATE is `multipart/form-data`, like a document's: the fields plus an
  *   optional `file_content` part, the original PDF or image. The UPDATE is
  *   JSON and has no file -- the backend could not store a new one through a
  *   queryset update -- so a file is attached at creation or never.
- * - `number` (`INV/<year>/<sequence>`), `file_mimetype` and the three paid
+ * - `number` (`EXP/<year>/<sequence>`), `file_mimetype` and the three paid
  *   amounts are the backend's: in no write schema.
  *
- * The payments of an invoice live under it (`/{id}/payments/`), behind the
- * INVOICE's scopes: reading them is reading the invoice, writing them is
+ * The payments of an expense live under it (`/{id}/payments/`), behind the
+ * EXPENSE's scopes: reading them is reading the expense, writing them is
  * updating it -- see the payments section below. That route knows only the
  * DONE payments: registered done, cancelled rather than deleted.
  */
@@ -33,59 +33,59 @@ import type { ContactRef } from '@/resources/contacts'
 import type { CurrencyCode } from '@/resources/currencies'
 import type { PaymentRow } from '@/resources/payments'
 
-const PATH = '/accounting/invoices/'
+const PATH = '/accounting/expenses/'
 
 function detailPath(id: string): string {
   return `${PATH}${encodeURIComponent(id)}/`
 }
 
 /**
- * The backend's `InvoiceService.MAX_UPLOAD_SIZE`. Also checked in the browser,
+ * The backend's `ExpenseService.MAX_UPLOAD_SIZE`. Also checked in the browser,
  * because the backend's refusal only comes once the whole body has crossed the
  * wire.
  */
-export const INVOICE_MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+export const EXPENSE_MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 /** What the backend accepts as the file: a PDF or an image. A picker hint only. */
-export const INVOICE_FILE_ACCEPT = 'application/pdf,image/*'
+export const EXPENSE_FILE_ACCEPT = 'application/pdf,image/*'
 
-/** The backend's `InvoicePaymentStatus`, derived from the done payments. */
-export type InvoicePaymentStatus = 'not_paid' | 'partially_paid' | 'paid'
+/** The backend's `ExpensePaymentStatus`, derived from the done payments. */
+export type ExpensePaymentStatus = 'not_paid' | 'partially_paid' | 'paid'
 
-export const INVOICE_PAYMENT_STATUS_CHOICES = [
+export const EXPENSE_PAYMENT_STATUS_CHOICES = [
   { value: 'not_paid', label: 'Not paid' },
   { value: 'partially_paid', label: 'Partially paid' },
   { value: 'paid', label: 'Paid' },
-] as const satisfies readonly { value: InvoicePaymentStatus; label: string }[]
+] as const satisfies readonly { value: ExpensePaymentStatus; label: string }[]
 
 /** The label of a status, the raw value when the backend grew one unknown here. */
-export function invoicePaymentStatusLabel(status: unknown): string {
-  const choice = INVOICE_PAYMENT_STATUS_CHOICES.find((entry) => entry.value === status)
+export function expensePaymentStatusLabel(status: unknown): string {
+  const choice = EXPENSE_PAYMENT_STATUS_CHOICES.find((entry) => entry.value === status)
   return choice?.label ?? (typeof status === 'string' ? status : '')
 }
 
 /** The PrimeVue `Tag` severity of a status: paid reads green, not paid red. */
-export function invoicePaymentStatusSeverity(status: unknown): 'danger' | 'warn' | 'success' {
+export function expensePaymentStatusSeverity(status: unknown): 'danger' | 'warn' | 'success' {
   if (status === 'paid') return 'success'
   if (status === 'partially_paid') return 'warn'
   return 'danger'
 }
 
 /**
- * One invoice, as the list and the detail both return it.
+ * One expense, as the list and the detail both return it.
  *
  * A `type` and not an `interface`: only type aliases get the implicit index
  * signature that `ListRow` needs. Optimistic, like every row: a column hidden
  * in the cog is not asked for, and its key is then absent.
  */
-export type InvoiceRow = {
+export type ExpenseRow = {
   /** A ULID. */
   id: string
-  /** `INV/<year>/<sequence>`, assigned at creation. */
+  /** `EXP/<year>/<sequence>`, assigned at creation. */
   number: string
-  /** A label of the user's own, describing the invoice. */
+  /** A label of the user's own, describing the expense. */
   name: string | null
-  /** The number the SUPPLIER gave the invoice. */
+  /** The number of the SUPPLIER's own invoice or receipt. */
   reference: string | null
   /** `YYYY-MM-DD`. Never in the future. */
   date: string
@@ -104,7 +104,7 @@ export type InvoiceRow = {
   /** Sum of the DONE payments: a pending one is not money gone yet. */
   amount_paid: Amount | null
   amount_residual: Amount | null
-  payment_status: InvoicePaymentStatus | null
+  payment_status: ExpensePaymentStatus | null
   create_date: string
   update_date: string
 }
@@ -113,7 +113,7 @@ export type InvoiceRow = {
  * The default `?fields=`, which ListView overrides with the visible columns.
  * No `file_content` or `description`: neither has a column.
  */
-export const INVOICE_LIST_FIELDS = [
+export const EXPENSE_LIST_FIELDS = [
   'id',
   'number',
   'name',
@@ -130,10 +130,10 @@ export const INVOICE_LIST_FIELDS = [
   'payment_status',
   'create_date',
   'update_date',
-] as const satisfies readonly (keyof InvoiceRow)[]
+] as const satisfies readonly (keyof ExpenseRow)[]
 
 /** Fields the backend accepts in `?ordering=`: the paid amounts are stored columns. */
-export const INVOICE_SORTABLE = [
+export const EXPENSE_SORTABLE = [
   'number',
   'date',
   'due_date',
@@ -147,12 +147,12 @@ export const INVOICE_SORTABLE = [
  * A `type`, for the implicit index signature `ListFilters` needs. The lists
  * are MultiValues, all declared `allow_null=False` but `category`.
  */
-export type InvoiceFilters = {
+export type ExpenseFilters = {
   /** Matches the number, the name or the reference, case-insensitive. */
   search?: string | null
   contact?: string | string[] | null
   account?: string | string[] | null
-  /** `null` among the items keeps the invoices without a category. */
+  /** `null` among the items keeps the expenses without a category. */
   category?: string | string[] | null
   payment_status?: string | string[] | null
   /** Inclusive, `YYYY-MM-DD`. */
@@ -161,30 +161,30 @@ export type InvoiceFilters = {
   date_to?: string | null
 }
 
-export function listInvoices(
-  query: ListQuery<InvoiceFilters>,
+export function listExpenses(
+  query: ListQuery<ExpenseFilters>,
   signal?: AbortSignal,
-): Promise<Page<InvoiceRow>> {
-  return fetchList<InvoiceRow>(PATH, query, INVOICE_LIST_FIELDS, signal)
+): Promise<Page<ExpenseRow>> {
+  return fetchList<ExpenseRow>(PATH, query, EXPENSE_LIST_FIELDS, signal)
 }
 
-export type InvoiceDetail = InvoiceRow & {
+export type ExpenseDetail = ExpenseRow & {
   description: string | null
   /** The URL of the original document, or null when none was attached. */
   file_content: string | null
   file_mimetype: string | null
 }
 
-export function fetchInvoice(id: string, signal?: AbortSignal): Promise<InvoiceDetail> {
-  return apiFetch<InvoiceDetail>(detailPath(id), { signal })
+export function fetchExpense(id: string, signal?: AbortSignal): Promise<ExpenseDetail> {
+  return apiFetch<ExpenseDetail>(detailPath(id), { signal })
 }
 
 /** The values a new one starts with: see `fetchDefaultValues`. */
-export function fetchInvoiceDefaults(signal?: AbortSignal): Promise<Partial<InvoiceDetail>> {
-  return fetchDefaultValues<InvoiceDetail>(PATH, signal)
+export function fetchExpenseDefaults(signal?: AbortSignal): Promise<Partial<ExpenseDetail>> {
+  return fetchDefaultValues<ExpenseDetail>(PATH, signal)
 }
 
-export interface InvoiceCreatePayload {
+export interface ExpenseCreatePayload {
   /** A contact id. */
   contact: string
   /** An account id. */
@@ -215,7 +215,7 @@ export interface InvoiceCreatePayload {
  * nullable one -- as in `documentFormData`. The file goes under
  * `file_content`, the schema's own name, and only when given.
  */
-export function invoiceFormData(payload: InvoiceCreatePayload, file: Blob | null): FormData {
+export function expenseFormData(payload: ExpenseCreatePayload, file: Blob | null): FormData {
   const body = new FormData()
   const keys = [
     'contact',
@@ -242,109 +242,109 @@ export function invoiceFormData(payload: InvoiceCreatePayload, file: Blob | null
  * browser writes the boundary. A 422 is located under `["form", <field>]` or
  * `["file", "file_content"]`; parseApiError reads the last element either way.
  */
-export function createInvoice(
-  payload: InvoiceCreatePayload,
+export function createExpense(
+  payload: ExpenseCreatePayload,
   file: Blob | null,
-): Promise<InvoiceDetail> {
-  return apiFetch<InvoiceDetail>(PATH, { method: 'POST', body: invoiceFormData(payload, file) })
+): Promise<ExpenseDetail> {
+  return apiFetch<ExpenseDetail>(PATH, { method: 'POST', body: expenseFormData(payload, file) })
 }
 
 /** A PATCH body, and only the edited keys: see the PATCH asymmetry in users.ts. */
-export type InvoiceUpdatePayload = Partial<InvoiceCreatePayload>
+export type ExpenseUpdatePayload = Partial<ExpenseCreatePayload>
 
-export function updateInvoice(id: string, payload: InvoiceUpdatePayload): Promise<InvoiceDetail> {
-  return patchJson<InvoiceDetail>(detailPath(id), payload)
+export function updateExpense(id: string, payload: ExpenseUpdatePayload): Promise<ExpenseDetail> {
+  return patchJson<ExpenseDetail>(detailPath(id), payload)
 }
 
 /**
- * Refused while the invoice has payments or movements -- `PROTECT` foreign
+ * Refused while the expense has payments or movements -- `PROTECT` foreign
  * keys, reported by the backend as a validation error. The refusal is the
  * caller's banner.
  */
-export function deleteInvoice(id: string): Promise<void> {
+export function deleteExpense(id: string): Promise<void> {
   return apiDelete(detailPath(id))
 }
 
 // ------------------------------------------------------------- payments
 
 /**
- * A payment as the invoice's own route returns it: a payment row without the
- * target keys, which would only name this invoice again, nor `state` and
- * `contact`, the same on every one -- done, to the invoice's supplier.
+ * A payment as the expense's own route returns it: a payment row without the
+ * target keys, which would only name this expense again, nor `state` and
+ * `contact`, the same on every one -- done, to the expense's supplier.
  */
-export type InvoicePaymentDetail = Omit<PaymentRow, 'target_type' | 'invoice' | 'state' | 'contact'>
+export type ExpensePaymentDetail = Omit<PaymentRow, 'target_type' | 'expense' | 'state' | 'contact'>
 
-function paymentsPath(invoiceId: string): string {
-  return `${detailPath(invoiceId)}payments/`
+function paymentsPath(expenseId: string): string {
+  return `${detailPath(expenseId)}payments/`
 }
 
 /**
- * EVERY done payment of the invoice, the latest first: the route is not paged
- * -- an invoice is paid in a handful of instalments -- and answers a bare
- * array. A cancelled one is no longer listed. Needs `totem.invoice.read`.
+ * EVERY done payment of the expense, the latest first: the route is not paged
+ * -- an expense is paid in a handful of instalments -- and answers a bare
+ * array. A cancelled one is no longer listed. Needs `totem.expense.read`.
  */
-export function listInvoicePayments(
-  invoiceId: string,
+export function listExpensePayments(
+  expenseId: string,
   signal?: AbortSignal,
-): Promise<InvoicePaymentDetail[]> {
-  return apiFetch<InvoicePaymentDetail[]>(paymentsPath(invoiceId), { signal })
+): Promise<ExpensePaymentDetail[]> {
+  return apiFetch<ExpensePaymentDetail[]>(paymentsPath(expenseId), { signal })
 }
 
 /**
  * No `state` and no `contact`: the backend registers the payment DONE, to the
- * invoice's supplier, and accepts neither key. No `direction` and no
- * `currency_code` either: optional, defaulted from the invoice (outgoing, in
+ * expense's supplier, and accepts neither key. No `direction` and no
+ * `currency_code` either: optional, defaulted from the expense (outgoing, in
  * its currency), and any other value is refused -- a screen has nothing to
  * choose.
  */
-export interface InvoicePaymentCreatePayload {
+export interface ExpensePaymentCreatePayload {
   /** `YYYY-MM-DD`. */
   date: string
-  /** Positive, and no more than what is due on the invoice. */
+  /** Positive, and no more than what is due on the expense. */
   amount: number
   /** A payment method id. */
   payment_method: string
   reference?: string | null
 }
 
-/** Needs `totem.invoice.update`: paying an invoice changes it. */
-export function registerInvoicePayment(
-  invoiceId: string,
-  payload: InvoicePaymentCreatePayload,
-): Promise<InvoicePaymentDetail> {
-  return postJson<InvoicePaymentDetail>(paymentsPath(invoiceId), payload)
+/** Needs `totem.expense.update`: paying an expense changes it. */
+export function registerExpensePayment(
+  expenseId: string,
+  payload: ExpensePaymentCreatePayload,
+): Promise<ExpensePaymentDetail> {
+  return postJson<ExpensePaymentDetail>(paymentsPath(expenseId), payload)
 }
 
 /** A PATCH body, and only the edited keys: see the PATCH asymmetry in users.ts. */
-export type InvoicePaymentUpdatePayload = Partial<InvoicePaymentCreatePayload>
+export type ExpensePaymentUpdatePayload = Partial<ExpensePaymentCreatePayload>
 
-export function updateInvoicePayment(
-  invoiceId: string,
+export function updateExpensePayment(
+  expenseId: string,
   paymentId: string,
-  payload: InvoicePaymentUpdatePayload,
-): Promise<InvoicePaymentDetail> {
-  return patchJson<InvoicePaymentDetail>(
-    `${paymentsPath(invoiceId)}${encodeURIComponent(paymentId)}/`,
+  payload: ExpensePaymentUpdatePayload,
+): Promise<ExpensePaymentDetail> {
+  return patchJson<ExpensePaymentDetail>(
+    `${paymentsPath(expenseId)}${encodeURIComponent(paymentId)}/`,
     payload,
   )
 }
 
 /**
  * DELETE, but a CANCEL: the payment stays, `cancelled`, and only its movement
- * goes -- the invoice's paid amount with it. It then drops out of the
- * invoice's list, which shows the done ones alone.
+ * goes -- the expense's paid amount with it. It then drops out of the
+ * expense's list, which shows the done ones alone.
  */
-export function cancelInvoicePayment(invoiceId: string, paymentId: string): Promise<void> {
-  return apiDelete(`${paymentsPath(invoiceId)}${encodeURIComponent(paymentId)}/`)
+export function cancelExpensePayment(expenseId: string, paymentId: string): Promise<void> {
+  return apiDelete(`${paymentsPath(expenseId)}${encodeURIComponent(paymentId)}/`)
 }
 
 // ------------------------------------------------------------- relations
 
 /**
- * An invoice as its display-name route answers. A `type`, for the implicit
+ * An expense as its display-name route answers. A `type`, for the implicit
  * index signature `RelationRecord` needs.
  */
-export type InvoiceRef = {
+export type ExpenseRef = {
   /** A ULID. */
   id: string
   number: string
@@ -352,34 +352,34 @@ export type InvoiceRef = {
   reference: string | null
 }
 
-export const INVOICE_RELATION_FIELDS = [
+export const EXPENSE_RELATION_FIELDS = [
   'id',
   'number',
   'name',
   'reference',
-] as const satisfies readonly (keyof InvoiceRef)[]
+] as const satisfies readonly (keyof ExpenseRef)[]
 
 /**
- * The loader of an invoice dropdown: `RelationFetch` shaped. `search` matches
+ * The loader of an expense dropdown: `RelationFetch` shaped. `search` matches
  * the number, the name or the reference, server-side.
  */
-export function searchInvoices(search: string | null, signal?: AbortSignal): Promise<InvoiceRef[]> {
-  return fetchAllPages<InvoiceRef>(PATH, INVOICE_RELATION_FIELDS, { filters: { search } }, signal)
+export function searchExpenses(search: string | null, signal?: AbortSignal): Promise<ExpenseRef[]> {
+  return fetchAllPages<ExpenseRef>(PATH, EXPENSE_RELATION_FIELDS, { filters: { search } }, signal)
 }
 
-/** The labels of a few known invoices: `RelationResolve` shaped, for a filter. */
-export function invoiceDisplayNames(ids: string[], signal?: AbortSignal): Promise<InvoiceRef[]> {
-  return fetchDisplayNames<InvoiceRef>(PATH, ids, signal)
+/** The labels of a few known expenses: `RelationResolve` shaped, for a filter. */
+export function expenseDisplayNames(ids: string[], signal?: AbortSignal): Promise<ExpenseRef[]> {
+  return fetchDisplayNames<ExpenseRef>(PATH, ids, signal)
 }
 
 /**
- * The label of an invoice: `INV/2026/00001 · Office rent`, the number with the
+ * The label of an expense: `EXP/2026/00001 · Office rent`, the number with the
  * user's name for it -- else with the supplier's reference, in brackets. Not
  * the generic `displayRelation`, which would read the name ALONE: optional,
- * and no way to tell two invoices apart without their number. Tolerant of a
+ * and no way to tell two expenses apart without their number. Tolerant of a
  * missing key: a record restored from a URL may hold nothing but its id.
  */
-export function displayInvoice(record: RelationRecord): string {
+export function displayExpense(record: RelationRecord): string {
   const number = typeof record.number === 'string' ? record.number.trim() : ''
   const name = typeof record.name === 'string' ? record.name.trim() : ''
   const reference = typeof record.reference === 'string' ? record.reference.trim() : ''

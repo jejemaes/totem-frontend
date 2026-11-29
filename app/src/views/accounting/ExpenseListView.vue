@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * The invoice table, with its filter bar -- and NOTHING that ties it to a
+ * The expense table, with its filter bar -- and NOTHING that ties it to a
  * route: the routed page decides what opening a row means. See
  * ContactTagListView for the contract in full.
  *
@@ -28,15 +28,15 @@ import {
 import { accountDisplayNames, displayAccount, searchAccounts } from '@/resources/accounts'
 import { contactDisplayNames, displayContact, searchContacts } from '@/resources/contacts'
 import {
-  deleteInvoice,
-  INVOICE_PAYMENT_STATUS_CHOICES,
-  INVOICE_SORTABLE,
-  invoicePaymentStatusLabel,
-  invoicePaymentStatusSeverity,
-  listInvoices,
-  type InvoiceFilters,
-  type InvoiceRow,
-} from '@/resources/invoices'
+  deleteExpense,
+  EXPENSE_PAYMENT_STATUS_CHOICES,
+  EXPENSE_SORTABLE,
+  expensePaymentStatusLabel,
+  expensePaymentStatusSeverity,
+  listExpenses,
+  type ExpenseFilters,
+  type ExpenseRow,
+} from '@/resources/expenses'
 
 const props = withDefaults(
   defineProps<{
@@ -55,13 +55,13 @@ const emit = defineEmits<{
 }>()
 
 /** Computeds, not bare `can()` calls: see ContactListView. */
-const canUpdate = computed(() => can('totem.invoice.update'))
-const canDelete = computed(() => can('totem.invoice.delete'))
+const canUpdate = computed(() => can('totem.expense.update'))
+const canDelete = computed(() => can('totem.expense.delete'))
 
 /**
  * The filters this screen offers, keyed by the query parameter the API takes.
  * `allowNull` on `category` alone: every other MultiValue of the backend is
- * declared `allow_null=False` -- an invoice always has a supplier and an
+ * declared `allow_null=False` -- an expense always has a supplier and an
  * account, while its category is optional.
  *
  * The category filter offers EVERY category, not `applicable_to` one account
@@ -77,7 +77,7 @@ const FILTER_FIELDS: FilterFields = {
     type: 'many2one',
     widget: 'many2many_tags',
     label: 'Supplier',
-    help_text: 'Keep the invoices of these suppliers.',
+    help_text: 'Keep the expenses of these suppliers.',
     options: {
       fetch: searchContacts,
       resolve: contactDisplayNames,
@@ -89,7 +89,7 @@ const FILTER_FIELDS: FilterFields = {
     type: 'many2one',
     widget: 'many2many_tags',
     label: 'Account',
-    help_text: 'Keep the invoices booked on these accounts.',
+    help_text: 'Keep the expenses booked on these accounts.',
     options: {
       fetch: searchAccounts,
       resolve: accountDisplayNames,
@@ -101,7 +101,7 @@ const FILTER_FIELDS: FilterFields = {
     type: 'many2one',
     widget: 'many2many_tags',
     label: 'Category',
-    help_text: 'Keep the invoices filed under these categories.',
+    help_text: 'Keep the expenses filed under these categories.',
     allowNull: true,
     nullLabel: 'Uncategorized',
     options: {
@@ -114,32 +114,32 @@ const FILTER_FIELDS: FilterFields = {
     type: 'selection',
     widget: 'many2many_tags',
     label: 'Payment status',
-    help_text: 'Keep the invoices in these payment statuses.',
-    options: { choices: [...INVOICE_PAYMENT_STATUS_CHOICES] },
+    help_text: 'Keep the expenses in these payment statuses.',
+    options: { choices: [...EXPENSE_PAYMENT_STATUS_CHOICES] },
   },
   // Calendar days, both INCLUSIVE: the backend compares with gte / lte on a
   // DateField, so "to 16/10" keeps the 16th.
   date_from: {
     type: 'date',
     label: 'From',
-    help_text: 'Invoices dated on or after this day.',
+    help_text: 'Expenses dated on or after this day.',
   },
   date_to: {
     type: 'date',
     label: 'To',
-    help_text: 'Invoices dated on or before this day.',
+    help_text: 'Expenses dated on or before this day.',
   },
 }
 
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<InvoiceFilters>(
+const { filters, setFilters, updateFilters, activeFilters } = useFilter<ExpenseFilters>(
   FILTER_FIELDS,
   // EXPLICIT: useFilter reads the URL by default.
   { syncUrl: props.syncUrl },
 )
 
-/** A <Field> slot is handed a generic row: remove() wants an invoice. */
-function invoice(row: ListRow): InvoiceRow {
-  return row as InvoiceRow
+/** A <Field> slot is handed a generic row: remove() wants an expense. */
+function expense(row: ListRow): ExpenseRow {
+  return row as ExpenseRow
 }
 
 /** Each amount is written in its own row's currency. */
@@ -150,17 +150,17 @@ const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 const deleteError = ref<string | null>(null)
 
 /**
- * An invoice with payments or movements cannot be removed: `PROTECT` foreign
+ * An expense with payments or movements cannot be removed: `PROTECT` foreign
  * keys. The refusal is shown as-is -- the backend names the reason better.
  */
-async function remove(row: InvoiceRow): Promise<void> {
+async function remove(row: ExpenseRow): Promise<void> {
   deleteError.value = null
   try {
-    await deleteInvoice(row.id)
+    await deleteExpense(row.id)
     void list.value?.reload()
   } catch (caught) {
     deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This invoice could not be deleted.'
+      caught instanceof ApiError ? caught.message : 'This expense could not be deleted.'
   }
 }
 
@@ -174,14 +174,14 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 
   <ListView
     ref="list"
-    :fetch-page="listInvoices"
+    :fetch-page="listExpenses"
     :filters="filters"
     sort-field="date"
     :sort-order="-1"
-    :sortable="INVOICE_SORTABLE"
+    :sortable="EXPENSE_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
-    storage-key="invoices"
+    storage-key="expenses"
     :extra-fields="['number']"
     @loaded="emit('loaded', $event)"
   >
@@ -201,15 +201,15 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-receipt" />
-        <p v-if="filters.search">No invoice matches “{{ filters.search }}”.</p>
-        <p v-else-if="activeFilters.length">No invoice matches these filters.</p>
-        <p v-else>No invoice yet.</p>
+        <p v-if="filters.search">No expense matches “{{ filters.search }}”.</p>
+        <p v-else-if="activeFilters.length">No expense matches these filters.</p>
+        <p v-else>No expense yet.</p>
       </div>
     </template>
 
     <Field name="number" label="Number" sortable :width="14">
       <template #default="{ value }">
-        <span class="invoice-cell__number">{{ value }}</span>
+        <span class="expense-cell__number">{{ value }}</span>
       </template>
     </Field>
 
@@ -281,8 +281,8 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       <template #default="{ value }">
         <Tag
           v-if="value"
-          :value="invoicePaymentStatusLabel(value)"
-          :severity="invoicePaymentStatusSeverity(value)"
+          :value="expensePaymentStatusLabel(value)"
+          :severity="expensePaymentStatusSeverity(value)"
         />
       </template>
     </Field>
@@ -316,9 +316,9 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       />
       <DeleteButton
         v-if="canDelete"
-        label="Delete this invoice?"
+        label="Delete this expense?"
         :message="`“${row.number}” will be deleted, with its file.`"
-        @confirm="remove(invoice(row))"
+        @confirm="remove(expense(row))"
       />
     </template>
   </ListView>
@@ -338,7 +338,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 }
 
 /* A number is an identifier, read character by character. */
-.invoice-cell__number {
+.expense-cell__number {
   font-family: ui-monospace, monospace;
   font-size: 0.85rem;
 }

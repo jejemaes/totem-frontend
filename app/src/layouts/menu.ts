@@ -59,10 +59,10 @@ export const menu: MenuSection[] = [
         permission: 'totem.budget.read',
       },
       {
-        label: 'Invoices',
+        label: 'Expenses',
         icon: 'pi pi-receipt',
-        to: '/accounting/invoices',
-        permission: 'totem.invoice.read',
+        to: '/accounting/expenses',
+        permission: 'totem.expense.read',
       },
       {
         label: 'Payments',

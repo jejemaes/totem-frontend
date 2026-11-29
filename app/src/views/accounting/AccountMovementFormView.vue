@@ -35,7 +35,7 @@ import {
  * list would offer choices that end in a 422.
  *
  * A movement BOOKED from a document (`origin_type` set: a payment of an
- * invoice) has its amount, date and reference owned by that document: the
+ * expense) has its amount, date and reference owned by that document: the
  * backend refuses them on update, and the movement on delete. So those three
  * are readonly and Delete is gone -- read from `form.record`, the stored
  * record, which no edit of the draft can change. The rest is edited as on any

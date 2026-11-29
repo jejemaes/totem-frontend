@@ -11,45 +11,45 @@ import { useResourceForm } from '@/composables/useResourceForm'
 import type { Amount } from '@/resources/accounts'
 import type { CurrencyCode } from '@/resources/currencies'
 import {
-  registerInvoicePayment,
-  updateInvoicePayment,
-  type InvoicePaymentCreatePayload,
-  type InvoicePaymentDetail,
-  type InvoicePaymentUpdatePayload,
-} from '@/resources/invoices'
+  registerExpensePayment,
+  updateExpensePayment,
+  type ExpensePaymentCreatePayload,
+  type ExpensePaymentDetail,
+  type ExpensePaymentUpdatePayload,
+} from '@/resources/expenses'
 import { displayPaymentMethod, searchPaymentMethods } from '@/resources/paymentMethods'
 
 /*
- * The form of ONE payment of an invoice, registering or editing it, built to
+ * The form of ONE payment of an expense, registering or editing it, built to
  * sit in a Dialog (`mode="dialog"`, no router: see BudgetLineFormView).
  *
  * The payment comes in WHOLE as a prop rather than as an id to fetch: the
- * invoice's route serves its payments as a list and no detail, and the
+ * expense's route serves its payments as a list and no detail, and the
  * collection's own detail (`/payment/payments/{id}/`) sits behind
- * `totem.payment.read`, a scope a user paying invoices need not hold. The list
+ * `totem.payment.read`, a scope a user paying expenses need not hold. The list
  * just loaded it, so `fetchOne` hands it back.
  *
- * No direction and no currency: the backend takes both from the invoice
+ * No direction and no currency: the backend takes both from the expense
  * (outgoing, in its currency) and refuses anything else. The currency still
  * rides in the draft, unseen, for the amount's symbol (`currencyField`). No
- * state and no contact either: a payment of an invoice is registered DONE, to
+ * state and no contact either: a payment of an expense is registered DONE, to
  * its supplier, and the route accepts neither.
  *
  * No Delete button: the route's DELETE cancels the payment rather than
- * removing it, and that is the list row's action (InvoicePaymentListView).
+ * removing it, and that is the list row's action (ExpensePaymentListView).
  */
 const props = defineProps<{
-  invoiceId: string
+  expenseId: string
   /** `null` registers a new one. */
-  payment: InvoicePaymentDetail | null
-  /** The invoice's: what the amount is written in. */
+  payment: ExpensePaymentDetail | null
+  /** The expense's: what the amount is written in. */
   currencyCode: CurrencyCode | null
-  /** What is still due on the invoice: what a new payment proposes to pay. */
+  /** What is still due on the expense: what a new payment proposes to pay. */
   residual: Amount | null
 }>()
 
 const emit = defineEmits<{
-  saved: [payment: InvoicePaymentDetail, mode: 'create' | 'edit']
+  saved: [payment: ExpensePaymentDetail, mode: 'create' | 'edit']
   cancel: []
   /** The heading for whoever frames this form -- here, the Dialog's header. */
   title: [title: string]
@@ -61,7 +61,7 @@ function text(value: FieldValue): string | null {
 }
 
 /** Built key by key, never by copying the draft. */
-function createPayload(values: FormData): InvoicePaymentCreatePayload {
+function createPayload(values: FormData): ExpensePaymentCreatePayload {
   return {
     date: text(values.date) ?? '',
     // `required` keeps an empty amount from reaching here; 0 is the backend's
@@ -73,8 +73,8 @@ function createPayload(values: FormData): InvoicePaymentCreatePayload {
 }
 
 /** Only the keys <Form> reports as edited reach the PATCH. */
-function updatePayload(changed: FormData): InvoicePaymentUpdatePayload {
-  const body: InvoicePaymentUpdatePayload = {}
+function updatePayload(changed: FormData): ExpensePaymentUpdatePayload {
+  const body: ExpensePaymentUpdatePayload = {}
   if ('date' in changed) body.date = text(changed.date) ?? ''
   if ('amount' in changed) body.amount = toNumberOrNull(changed.amount) ?? 0
   if ('payment_method' in changed) body.payment_method = text(changed.payment_method) ?? ''
@@ -82,9 +82,9 @@ function updatePayload(changed: FormData): InvoicePaymentUpdatePayload {
   return body
 }
 
-const form = useResourceForm<InvoicePaymentDetail>({
+const form = useResourceForm<ExpensePaymentDetail>({
   id: () => props.payment?.id ?? null,
-  // No default-values route under an invoice: a new payment is dated today
+  // No default-values route under an expense: a new payment is dated today
   // and pays what is still due.
   defaults: {
     date: toIsoDate(new Date()),
@@ -106,8 +106,8 @@ const form = useResourceForm<InvoicePaymentDetail>({
     props.payment
       ? Promise.resolve(props.payment)
       : Promise.reject(new Error('No payment to edit.')),
-  create: (values) => registerInvoicePayment(props.invoiceId, createPayload(values)),
-  update: (id, changed) => updateInvoicePayment(props.invoiceId, id, updatePayload(changed)),
+  create: (values) => registerExpensePayment(props.expenseId, createPayload(values)),
+  update: (id, changed) => updateExpensePayment(props.expenseId, id, updatePayload(changed)),
   notFoundMessage: 'This payment no longer exists.',
   onSaved: (payment, mode) => emit('saved', payment, mode),
 })

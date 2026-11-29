@@ -11,7 +11,7 @@ import FormView from '@/components/form/FormView.vue'
 import { useResourceForm } from '@/composables/useResourceForm'
 import { displayContact, searchContacts, type ContactRef } from '@/resources/contacts'
 import { CURRENCY_CODE_CHOICES, type CurrencyCode } from '@/resources/currencies'
-import { displayInvoice, searchInvoices } from '@/resources/invoices'
+import { displayExpense, searchExpenses } from '@/resources/expenses'
 import {
   displayPaymentMethod,
   searchPaymentMethods,
@@ -32,7 +32,7 @@ import {
   type PaymentCreatePayload,
   type PaymentDetail,
   type PaymentDirection,
-  type PaymentInvoiceRef,
+  type PaymentExpenseRef,
   type PaymentState,
   type PaymentUpdatePayload,
 } from '@/resources/payments'
@@ -42,12 +42,12 @@ import {
  * record comes in as the `id` prop and every way out is an event.
  *
  * The collection's own form, behind `totem.payment.*`: every key, any state,
- * and a payment settling no document -- unlike InvoicePaymentFormView, whose
+ * and a payment settling no document -- unlike ExpensePaymentFormView, whose
  * route forces the state, the contact, the direction and the currency. A
- * payment of an invoice written here still obeys the invoice; its refusals
+ * payment of an expense written here still obeys the expense; its refusals
  * (direction, currency, more than due) come back on the field at fault.
  *
- * The invoice field is mounted only while "Settles" says invoice, rather than
+ * The expense field is mounted only while "Settles" says expense, rather than
  * made readonly: a many2one reads `readonly` once, at mount. Its value stays
  * in the draft meanwhile, and `paymentTargetPayload` clears it on the way out
  * when the target is none.
@@ -114,7 +114,7 @@ function updatePayload(changed: FormData): PaymentUpdatePayload {
 /** The nested relations, labelling the many2ones: see ContactFormView. */
 const method = ref<PaymentMethodRef | null>(null)
 const contact = ref<ContactRef | null>(null)
-const invoice = ref<PaymentInvoiceRef | null>(null)
+const expense = ref<PaymentExpenseRef | null>(null)
 const movement = ref<PaymentAccountMovementRef | null>(null)
 
 const form = useResourceForm<PaymentDetail>({
@@ -133,7 +133,7 @@ const form = useResourceForm<PaymentDetail>({
     contact: null,
     reference: null,
     target_type: null,
-    invoice: null,
+    expense: null,
     account_movement: null,
     done_date: null,
   },
@@ -148,7 +148,7 @@ const form = useResourceForm<PaymentDetail>({
     contact: payment.contact?.id ?? null,
     reference: payment.reference,
     target_type: payment.target_type,
-    invoice: payment.invoice?.id ?? null,
+    expense: payment.expense?.id ?? null,
     account_movement: payment.account_movement?.id ?? null,
     done_date: payment.done_date,
   }),
@@ -157,7 +157,7 @@ const form = useResourceForm<PaymentDetail>({
   onLoaded: (loaded) => {
     method.value = loaded?.payment_method ?? null
     contact.value = loaded?.contact ?? null
-    invoice.value = loaded?.invoice ?? null
+    expense.value = loaded?.expense ?? null
     movement.value = loaded?.account_movement ?? null
   },
   create: (values) => createPayment(createPayload(values)),
@@ -277,19 +277,19 @@ const title = computed(() => {
           :options="{ choices: [...PAYMENT_TARGET_TYPE_CHOICES], placeholder: 'No document' }"
         />
 
-        <!-- An invoice is paid outgoing, in its currency, for no more than what
+        <!-- An expense is paid outgoing, in its currency, for no more than what
              is due: the backend says so on the field at fault. -->
         <Field
-          v-if="draft.target_type === 'invoice'"
-          name="invoice"
+          v-if="draft.target_type === 'expense'"
+          name="expense"
           widget="many2one"
-          label="Invoice"
+          label="Expense"
           required
           :options="{
-            fetch: searchInvoices,
-            record: invoice,
-            relationDisplay: displayInvoice,
-            permission: 'totem.invoice.read',
+            fetch: searchExpenses,
+            record: expense,
+            relationDisplay: displayExpense,
+            permission: 'totem.expense.read',
           }"
         />
       </FormColumns>

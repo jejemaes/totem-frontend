@@ -25,24 +25,24 @@ import { displayAccount, searchAccounts, type AccountRef } from '@/resources/acc
 import { displayContact, searchContacts, type ContactRef } from '@/resources/contacts'
 import type { CurrencyCode } from '@/resources/currencies'
 import {
-  createInvoice,
-  deleteInvoice,
-  fetchInvoice,
-  fetchInvoiceDefaults,
-  INVOICE_FILE_ACCEPT,
-  INVOICE_MAX_UPLOAD_BYTES,
-  invoicePaymentStatusLabel,
-  invoicePaymentStatusSeverity,
-  updateInvoice,
-  type InvoiceCreatePayload,
-  type InvoiceDetail,
-  type InvoiceUpdatePayload,
-} from '@/resources/invoices'
+  createExpense,
+  deleteExpense,
+  fetchExpense,
+  fetchExpenseDefaults,
+  EXPENSE_FILE_ACCEPT,
+  EXPENSE_MAX_UPLOAD_BYTES,
+  expensePaymentStatusLabel,
+  expensePaymentStatusSeverity,
+  updateExpense,
+  type ExpenseCreatePayload,
+  type ExpenseDetail,
+  type ExpenseUpdatePayload,
+} from '@/resources/expenses'
 
-import InvoicePaymentListView from './InvoicePaymentListView.vue'
+import ExpensePaymentListView from './ExpensePaymentListView.vue'
 
 /*
- * The invoice form, for both creating and editing, and with NO router: the
+ * The expense form, for both creating and editing, and with NO router: the
  * record comes in as the `id` prop and every way out is an event.
  *
  * The FILE is not a field: a `File` is not a FieldValue, so it lives in the
@@ -53,7 +53,7 @@ import InvoicePaymentListView from './InvoicePaymentListView.vue'
  * only: the update schema has no file. Optional, unlike a document's.
  *
  * The number, the paid amounts and the status are the backend's: shown
- * read-only on an existing invoice, named by no payload builder.
+ * read-only on an existing expense, named by no payload builder.
  *
  * The CATEGORY is narrowed to the account PICKED IN THE DRAFT, through
  * `applicable_to` -- general, or that account's own: the backend refuses
@@ -70,15 +70,15 @@ import InvoicePaymentListView from './InvoicePaymentListView.vue'
  * (`currencyField`), and what a create sends: the backend's default from
  * `default-values/`, else EUR. Never in `changed`, so never in a PATCH.
  *
- * Three tabs close the form: the PAYMENTS of an existing invoice
- * (InvoicePaymentListView, absent on a create -- nothing to pay yet), the
+ * Three tabs close the form: the PAYMENTS of an existing expense
+ * (ExpensePaymentListView, absent on a create -- nothing to pay yet), the
  * description, and the stored FILE, drawn by the `file_viewer` widget from
  * `file_content` and `file_mimetype` -- in the draft for it, sent by no
  * payload builder. Its PDF viewer waits for a width before fetching, so the
  * hidden panel downloads nothing. NOT lazy, as on DocumentFormView: a lazy
  * TabPanel would unmount the description's <Field>, which would drop out of
  * `values` while the payments show. A payment written there moves the paid amounts and the
- * status: the invoice is fetched again and swapped in through `form.replace`
+ * status: the expense is fetched again and swapped in through `form.replace`
  * -- no skeleton -- which the list allows only on a clean form.
  */
 const props = defineProps<{
@@ -87,7 +87,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  saved: [invoice: InvoiceDetail, mode: 'create' | 'edit']
+  saved: [expense: ExpenseDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
   /** The record is gone: the caller decides where that leaves the user. */
@@ -114,7 +114,7 @@ function currency(value: FieldValue): CurrencyCode | null {
  * The record as loaded, for what the draft does not carry: the payment
  * status, and whether a file was stored. Null on a create.
  */
-const record = ref<InvoiceDetail | null>(null)
+const record = ref<ExpenseDetail | null>(null)
 
 /** The nested relations, labelling the many2ones: see ContactFormView. */
 const contact = ref<ContactRef | null>(null)
@@ -144,7 +144,7 @@ function categoriesOf(accountId: FieldValue): RelationFetch | undefined {
 const file = ref<File | null>(null)
 
 /** Built key by key, never by copying the draft. */
-function createPayload(values: FormData): InvoiceCreatePayload {
+function createPayload(values: FormData): ExpenseCreatePayload {
   return {
     contact: text(values.contact) ?? '',
     account: text(values.account) ?? '',
@@ -160,8 +160,8 @@ function createPayload(values: FormData): InvoiceCreatePayload {
 }
 
 /** Only the keys <Form> reports as edited reach the PATCH. */
-function updatePayload(changed: FormData): InvoiceUpdatePayload {
-  const body: InvoiceUpdatePayload = {}
+function updatePayload(changed: FormData): ExpenseUpdatePayload {
+  const body: ExpenseUpdatePayload = {}
   if ('contact' in changed) body.contact = text(changed.contact) ?? ''
   if ('account' in changed) body.account = text(changed.account) ?? ''
   if ('category' in changed) body.category = text(changed.category)
@@ -174,7 +174,7 @@ function updatePayload(changed: FormData): InvoiceUpdatePayload {
   return body
 }
 
-const form = useResourceForm<InvoiceDetail>({
+const form = useResourceForm<ExpenseDetail>({
   // A getter: the routed page reuses this component when only the param
   // changes, and the prop follows it.
   id: () => props.id,
@@ -199,49 +199,49 @@ const form = useResourceForm<InvoiceDetail>({
     file_mimetype: null,
   },
   // The amounts arrive as decimal strings; FloatField binds a number.
-  toForm: (invoice) => ({
-    number: invoice.number,
-    name: invoice.name,
-    reference: invoice.reference,
-    date: invoice.date,
-    due_date: invoice.due_date,
-    contact: invoice.contact?.id ?? null,
-    account: invoice.account?.id ?? null,
-    category: invoice.category?.id ?? null,
-    amount_total: toNumberOrNull(invoice.amount_total),
-    currency_code: invoice.currency_code,
-    description: invoice.description,
-    amount_paid: toNumberOrNull(invoice.amount_paid),
-    amount_residual: toNumberOrNull(invoice.amount_residual),
+  toForm: (expense) => ({
+    number: expense.number,
+    name: expense.name,
+    reference: expense.reference,
+    date: expense.date,
+    due_date: expense.due_date,
+    contact: expense.contact?.id ?? null,
+    account: expense.account?.id ?? null,
+    category: expense.category?.id ?? null,
+    amount_total: toNumberOrNull(expense.amount_total),
+    currency_code: expense.currency_code,
+    description: expense.description,
+    amount_paid: toNumberOrNull(expense.amount_paid),
+    amount_residual: toNumberOrNull(expense.amount_residual),
     // Shown by the File tab's viewer; named by no payload builder.
-    file_content: invoice.file_content,
-    file_mimetype: invoice.file_mimetype,
+    file_content: expense.file_content,
+    file_mimetype: expense.file_mimetype,
   }),
-  fetchOne: fetchInvoice,
-  fetchDefaults: fetchInvoiceDefaults,
+  fetchOne: fetchExpense,
+  fetchDefaults: fetchExpenseDefaults,
   onLoaded: (loaded) => {
     // A create gets its defaults here, a PARTIAL record: no `id`.
-    record.value = loaded && 'id' in loaded && loaded.id ? (loaded as InvoiceDetail) : null
+    record.value = loaded && 'id' in loaded && loaded.id ? (loaded as ExpenseDetail) : null
     contact.value = loaded?.contact ?? null
     account.value = loaded?.account ?? null
     category.value = loaded?.category ?? null
     file.value = null
   },
   hasExternalChanges: () => file.value !== null,
-  create: (values) => createInvoice(createPayload(values), file.value),
-  update: (id, changed) => updateInvoice(id, updatePayload(changed)),
-  notFoundMessage: 'This invoice no longer exists.',
-  onSaved: (invoice, mode) => emit('saved', invoice, mode),
-  // Refused while the invoice has payments or movements (`PROTECT`). The
+  create: (values) => createExpense(createPayload(values), file.value),
+  update: (id, changed) => updateExpense(id, updatePayload(changed)),
+  notFoundMessage: 'This expense no longer exists.',
+  onSaved: (expense, mode) => emit('saved', expense, mode),
+  // Refused while the expense has payments or movements (`PROTECT`). The
   // refusal is shown as-is: the backend names the reason better.
-  remove: (id) => deleteInvoice(id),
+  remove: (id) => deleteExpense(id),
   onDeleted: () => emit('deleted'),
-  deleteErrorMessage: 'This invoice could not be deleted.',
+  deleteErrorMessage: 'This expense could not be deleted.',
 })
 
 const { isNew, data, saving } = form
 
-/** The payments on an invoice that has some to show, the description otherwise. */
+/** The payments on an expense that has some to show, the description otherwise. */
 const tab = ref(props.id ? 'payments' : 'description')
 watch(isNew, (creating) => {
   tab.value = creating ? 'description' : 'payments'
@@ -249,20 +249,20 @@ watch(isNew, (creating) => {
 
 /**
  * A payment was written: the paid amounts and the status are the backend's,
- * so the invoice is read again. Its failure leaves the old totals on screen;
+ * so the expense is read again. Its failure leaves the old totals on screen;
  * the next load corrects them.
  */
 async function refreshTotals(): Promise<void> {
   if (!props.id) return
   try {
-    form.replace(await fetchInvoice(props.id))
+    form.replace(await fetchExpense(props.id))
   } catch {
     // Stale totals beat a load error over a form that is otherwise fine.
   }
 }
 
 /**
- * The File tab, on an invoice stored WITH a file -- the record's, not the
+ * The File tab, on an expense stored WITH a file -- the record's, not the
  * draft's, though both agree: the key is never edited.
  */
 const hasFile = computed(() => !isNew.value && Boolean(record.value?.file_content))
@@ -271,11 +271,11 @@ const hasFile = computed(() => !isNew.value && Boolean(record.value?.file_conten
 const fileError = computed(() => form.fieldErrors.value.file_content)
 
 const title = computed(() => {
-  if (isNew.value) return 'New invoice'
+  if (isNew.value) return 'New expense'
   const number = text(data.value?.number ?? null)
   const name = text(data.value?.name ?? null)
   if (number && name) return `${number} · ${name}`
-  return number ?? name ?? 'Invoice'
+  return number ?? name ?? 'Expense'
 })
 </script>
 
@@ -284,17 +284,17 @@ const title = computed(() => {
     :form="form"
     :title="title"
     :skeleton="6"
-    delete-permission="totem.invoice.delete"
-    delete-header="Delete this invoice?"
+    delete-permission="totem.expense.delete"
+    delete-header="Delete this expense?"
     :delete-message="`“${title}” will be deleted, with its file.`"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >
     <template #default="{ draft, dirty }">
-      <div v-if="record?.payment_status" class="invoice-form__status">
+      <div v-if="record?.payment_status" class="expense-form__status">
         <Tag
-          :value="invoicePaymentStatusLabel(record.payment_status)"
-          :severity="invoicePaymentStatusSeverity(record.payment_status)"
+          :value="expensePaymentStatusLabel(record.payment_status)"
+          :severity="expensePaymentStatusSeverity(record.payment_status)"
         />
       </div>
 
@@ -303,7 +303,7 @@ const title = computed(() => {
         widget="string"
         label="Name"
         :options="{ maxLength: 255, placeholder: 'Office rent, October' }"
-        help="Your own label for the invoice."
+        help="Your own label for the expense."
       />
 
       <FormColumns>
@@ -313,7 +313,7 @@ const title = computed(() => {
             widget="many2one"
             label="Supplier"
             required
-            help="The contact who issued the invoice."
+            help="The supplier who issued the invoice or receipt."
             :options="{
               fetch: searchContacts,
               record: contact,
@@ -327,7 +327,7 @@ const title = computed(() => {
             widget="string"
             label="Supplier reference"
             :options="{ maxLength: 100 }"
-            help="The number the supplier gave the invoice."
+            help="The number of the supplier's own invoice or receipt."
           />
 
           <Field
@@ -368,7 +368,7 @@ const title = computed(() => {
             widget="date"
             label="Date"
             required
-            help="The date on the invoice. Never in the future."
+            help="The date on the invoice or receipt. Never in the future."
           />
 
           <Field name="due_date" widget="date" label="Due date" />
@@ -411,15 +411,15 @@ const title = computed(() => {
         v-if="isNew"
         v-model="file"
         label="File"
-        :accept="INVOICE_FILE_ACCEPT"
-        :max-bytes="INVOICE_MAX_UPLOAD_BYTES"
+        :accept="EXPENSE_FILE_ACCEPT"
+        :max-bytes="EXPENSE_MAX_UPLOAD_BYTES"
         :error="fileError"
         :readonly="saving"
-        help="The original invoice, a PDF or an image of 20 MB at most. It cannot be replaced afterwards."
+        help="The invoice or receipt, a PDF or an image of 20 MB at most. It cannot be replaced afterwards."
       />
 
 
-      <Tabs v-model:value="tab" class="invoice-form__tabs">
+      <Tabs v-model:value="tab" class="expense-form__tabs">
         <TabList>
           <Tab v-if="!isNew" value="payments">Payments</Tab>
           <Tab value="description">Description</Tab>
@@ -427,8 +427,8 @@ const title = computed(() => {
         </TabList>
         <TabPanels>
           <TabPanel v-if="!isNew && id" value="payments">
-            <InvoicePaymentListView
-              :invoice-id="id"
+            <ExpensePaymentListView
+              :expense-id="id"
               :currency-code="(data?.currency_code as CurrencyCode | null) ?? null"
               :residual="record?.amount_residual ?? null"
               :disabled="dirty"
@@ -453,13 +453,13 @@ const title = computed(() => {
 </template>
 
 <style scoped>
-.invoice-form__status {
+.expense-form__status {
   display: flex;
   justify-content: flex-end;
 }
 
 /* The panel's own padding sits flush with the fields above. */
-.invoice-form__tabs :deep(.p-tabpanels) {
+.expense-form__tabs :deep(.p-tabpanels) {
   padding: 1rem 0 0;
 }
 </style>

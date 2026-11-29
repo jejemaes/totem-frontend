@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { fileIcon, fileKind, fileName, resolveMimetype } from './fileViewer'
 
-const SIGNED = '/media/private/account/invoice/2026/11/scan.PDF?signature=abc&expires=1'
+const SIGNED = '/media/private/account/expense/2026/11/scan.PDF?signature=abc&expires=1'
 
 describe('fileName', () => {
   it('reads the last segment, without the query', () => {

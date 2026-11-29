@@ -2,13 +2,13 @@
  * /api/v1/payment/payments/ -- every payment, whatever document it settles.
  *
  * The collection's OWN routes, behind the `totem.payment.*` scopes: any state,
- * and a payment settling no document. The invoice's routes
- * (`/accounting/invoices/{id}/payments/`, see invoices.ts) are a second way in,
- * behind the invoice's scopes and limited to its `done` payments. The rules are
- * the same either way: a payment of an invoice written here still obeys the
- * invoice (outgoing, in its currency, no more than what is due).
+ * and a payment settling no document. The expense's routes
+ * (`/accounting/expenses/{id}/payments/`, see expenses.ts) are a second way in,
+ * behind the expense's scopes and limited to its `done` payments. The rules are
+ * the same either way: a payment of an expense written here still obeys the
+ * expense (outgoing, in its currency, no more than what is due).
  *
- * DELETE really deletes, unlike the invoice's route, which cancels -- and only
+ * DELETE really deletes, unlike the expense's route, which cancels -- and only
  * a draft or a cancelled payment: a done one is refused, "cancel it first".
  */
 
@@ -21,7 +21,7 @@ import type { PaymentMethodRef } from '@/resources/paymentMethods'
 
 export type PaymentState = 'draft' | 'pending' | 'cancelled' | 'done'
 export type PaymentDirection = 'incoming' | 'outgoing'
-export type PaymentTargetType = 'invoice'
+export type PaymentTargetType = 'expense'
 
 const PATH = '/payment/payments/'
 
@@ -53,7 +53,7 @@ export const PAYMENT_DIRECTION_CHOICES = [
 ] as const satisfies readonly { value: PaymentDirection; label: string }[]
 
 export const PAYMENT_TARGET_TYPE_CHOICES = [
-  { value: 'invoice', label: 'Invoice' },
+  { value: 'expense', label: 'Expense' },
 ] as const satisfies readonly { value: PaymentTargetType; label: string }[]
 
 /** The PrimeVue `Tag` severity of a state: done reads green, cancelled red. */
@@ -74,10 +74,10 @@ export type PaymentAccountMovementRef = {
 }
 
 /**
- * The invoice a payment settles, as the backend nests it: the keys
- * `displayInvoice` reads, so a cell and the invoice filter label it alike.
+ * The expense a payment settles, as the backend nests it: the keys
+ * `displayExpense` reads, so a cell and the expense filter label it alike.
  */
-export type PaymentInvoiceRef = {
+export type PaymentExpenseRef = {
   id: string
   number: string
   name: string | null
@@ -107,7 +107,7 @@ export type PaymentRow = {
   account_movement: PaymentAccountMovementRef | null
   /** The kind of document settled; `null` for none. */
   target_type: PaymentTargetType | null
-  invoice: PaymentInvoiceRef | null
+  expense: PaymentExpenseRef | null
   /** When the payment was marked done; `null` while it is not. */
   done_date: string | null
   create_date: string
@@ -131,7 +131,7 @@ export const PAYMENT_LIST_FIELDS = [
   'contact',
   'account_movement',
   'target_type',
-  'invoice',
+  'expense',
   'done_date',
   'create_date',
   'update_date',
@@ -161,7 +161,7 @@ export type PaymentFilters = {
   contact?: string | string[] | null
   /** `null` among the items keeps the payments settling no document. */
   target_type?: string | string[] | null
-  invoice?: string | string[] | null
+  expense?: string | string[] | null
   /** Inclusive, `YYYY-MM-DD`. */
   date_from?: string | null
   /** Inclusive, `YYYY-MM-DD`. */
@@ -187,7 +187,7 @@ export function fetchPaymentDefaults(signal?: AbortSignal): Promise<Partial<Paym
 }
 
 /**
- * `invoice` is named exactly when `target_type` is `'invoice'`: the backend
+ * `expense` is named exactly when `target_type` is `'expense'`: the backend
  * refuses one without the other, on the field at fault.
  */
 export interface PaymentCreatePayload {
@@ -203,7 +203,7 @@ export interface PaymentCreatePayload {
   contact?: string | null
   reference?: string | null
   target_type?: PaymentTargetType | null
-  invoice?: string | null
+  expense?: string | null
 }
 
 export function createPayment(payload: PaymentCreatePayload): Promise<PaymentDetail> {
@@ -228,23 +228,23 @@ function targetText(value: unknown): string | null {
 }
 
 /**
- * The `target_type` / `invoice` keys of a payment body, from the keys of a
+ * The `target_type` / `expense` keys of a payment body, from the keys of a
  * draft -- ALL of them on a create, the edited ones on an update.
  *
- * The form keeps the invoice picked while "Settles" changes, so the user can
+ * The form keeps the expense picked while "Settles" changes, so the user can
  * switch back without picking it again; sent as it is, a payment settling no
- * document would still name an invoice, which the backend refuses. So the
- * invoice is cleared, explicitly, whenever the target stops being one -- and a
- * PATCH that only changes the invoice leaves `target_type` out, unchanged.
+ * document would still name an expense, which the backend refuses. So the
+ * expense is cleared, explicitly, whenever the target stops being one -- and a
+ * PATCH that only changes the expense leaves `target_type` out, unchanged.
  */
 export function paymentTargetPayload(
-  draft: { target_type?: unknown; invoice?: unknown },
-): Pick<PaymentCreatePayload, 'target_type' | 'invoice'> {
-  const body: Pick<PaymentCreatePayload, 'target_type' | 'invoice'> = {}
+  draft: { target_type?: unknown; expense?: unknown },
+): Pick<PaymentCreatePayload, 'target_type' | 'expense'> {
+  const body: Pick<PaymentCreatePayload, 'target_type' | 'expense'> = {}
   if ('target_type' in draft) {
     body.target_type = targetText(draft.target_type) as PaymentTargetType | null
-    if (body.target_type !== 'invoice') body.invoice = null
+    if (body.target_type !== 'expense') body.expense = null
   }
-  if ('invoice' in draft && body.invoice === undefined) body.invoice = targetText(draft.invoice)
+  if ('expense' in draft && body.expense === undefined) body.expense = targetText(draft.expense)
   return body
 }

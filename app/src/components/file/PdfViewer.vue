@@ -16,7 +16,7 @@
  * the margin gives its bitmap back.
  *
  * Nothing is fetched until the viewer HAS A WIDTH (a ResizeObserver): a
- * non-lazy TabPanel mounts it hidden, and the invoice form must not download
+ * non-lazy TabPanel mounts it hidden, and the expense form must not download
  * a PDF nobody opened -- nor fit a page into 0 pixels. The same observer
  * refits the pages when the window or the panel resizes.
  *
