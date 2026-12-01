@@ -33,7 +33,8 @@ app/                  # the Vue project -- package.json lives HERE, not at the r
   src/
     main.ts  App.vue  styles/main.css
     api/          client.ts (fetch wrapper), list.ts (pagination contract), groupBy.ts
-    auth/         tokenApi.ts, refresh.ts, tokenStorage.ts, authStore.ts (Pinia), permissions.ts
+    auth/         tokenApi.ts, refresh.ts, tokenStorage.ts, authStore.ts (Pinia), systemStore.ts,
+                  permissions.ts
     components/   ColorDot.vue, ColorTag.vue, colors.ts, ViewSwitcher.vue + viewSwitcher.ts
       file/       FileViewer.vue (image / PDF / icon by mimetype), PdfViewer.vue (lazy, PDF.js)
       actions/    actions.ts (RecordAction: card menus, form buttons, list bulk actions)
@@ -206,7 +207,9 @@ A colour is stored as a **palette index 0..15**, mirroring a backend check const
 
 The only DI mechanism is `provide`/`inject` with a typed `InjectionKey`: `FORM_CONTEXT`, and its
 counterparts `LIST_CONTEXT`, `CHART_CONTEXT` and `CARD_CONTEXT`, each provided by one component to
-the `<Field>`s of its slot -- plus `CARD_RECORD`, provided per card by `CardRecord.vue`. Pinia is used for auth only.
+the `<Field>`s of its slot -- plus `CARD_RECORD`, provided per card by `CardRecord.vue`. Pinia holds the
+session only: `authStore`, and `systemStore` -- the deployment's settings (`GET /system/`),
+loaded by the guard once per session, dropped on sign-out, every flag OFF while unknown.
 
 ## Routing and screens
 

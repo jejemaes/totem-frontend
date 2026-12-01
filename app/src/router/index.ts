@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { useAuthStore } from '@/auth/authStore'
+import { useSystemStore } from '@/auth/systemStore'
 import { crumbState, readCrumbs, takeCrumbs } from '@/components/breadcrumbs'
 import { RECORD_SET_STATE_KEY, recordSetState, takeRecordSet } from '@/components/recordSet'
 import AdminLayout from '@/layouts/AdminLayout.vue'
@@ -518,6 +519,10 @@ router.beforeEach(async (to) => {
     // Keep where the user was heading so login can send them back there.
     return { name: 'login', query: { redirect: to.fullPath } }
   }
+
+  // Before the page mounts, so it reads the settings synchronously. Once per
+  // session: a no-op afterwards, and never a reason to refuse the navigation.
+  await useSystemStore().ensureLoaded()
 
   // Authenticated but not authorised: 403, not a redirect to login. Sending
   // them to a login form they have already passed would be a dead end.
