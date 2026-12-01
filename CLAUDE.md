@@ -524,6 +524,13 @@ TipTap and prosemirror are ~130 kB gzipped and `router/index.ts` imports every v
 static import would put a rich-text editor in the login page's entry chunk. It is safe only because
 `Field.vue`'s `register()` is synchronous.
 
+**A form-aware widget** is the one exception to "`Field.vue` is the only bridge":
+`form/widget/ContactCompanyLookupName.vue` injects `useFormContext()` itself, because a register
+pick fills OTHER keys (VAT, address, country). It registers its own key the way `Field.vue` does
+and writes every other one through the context's `set()` -- the contract is unchanged, and the
+draft keeps dirty tracking, re-seeding and the 422 routing. Reach for it only when a pick must
+write sibling keys; a value that is not a `FieldValue` is still a detached widget.
+
 `FieldSwitch` is adjacent but **not** a widget: it picks between mutually exclusive fields (`page`
 vs `link` on a website menu) when the backend stores no discriminator. It is purely visual, its
 value is not data, and it registers no key.
@@ -786,6 +793,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | `BooleanToggleField.vue`       | `booleanToggle.ts`      |
 | `FieldSwitch.vue`              | `fieldSwitch.ts`        |
 | `UserRolesSelectionWidget.vue` | `userRolesSelection.ts` |
+| `ContactCompanyLookupName.vue` | `contactCompanyLookup.ts` |
 | `MultiRecordFilters.vue`       | `filters/filters.ts`    |
 | `ColorTag.vue`                 | `colors.ts`             |
 | `FileViewer.vue`               | `file/fileViewer.ts`    |

@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 
+import { useSystemStore } from '@/auth/systemStore'
 import type { FormData } from '@/components/form/context'
 import FieldGroup from '@/components/form/FieldGroup.vue'
 import Field from '@/components/form/fields/Field.vue'
 import type { FieldValue } from '@/components/form/fields/types'
 import FormColumns from '@/components/form/FormColumns.vue'
 import FormView from '@/components/form/FormView.vue'
+import ContactCompanyLookupName from '@/components/form/widget/ContactCompanyLookupName.vue'
 import { useResourceForm } from '@/composables/useResourceForm'
 import { searchContactTags } from '@/resources/contactTags'
 import { searchCountries, type CountryRef } from '@/resources/countries'
@@ -17,6 +20,7 @@ import {
   fetchContactDefaults,
   searchCompanies,
   updateContact,
+  type CompanyLookup,
   type ContactCreatePayload,
   type ContactDetail,
   type ContactRef,
@@ -33,7 +37,9 @@ import {
  * fields, so what is left here is the field list and the payloads.
  *
  * Simpler than UserFormView: every value lives in the <Form> draft and there is
- * no detached widget to seed or to diff. The relations are ordinary fields --
+ * no detached widget to seed or to diff. Even the company name's register
+ * lookup writes into the draft: <ContactCompanyLookupName> fills the address
+ * through the form context, so a pick is an ordinary, dirty edit. The relations are ordinary fields --
  * the country and the parent company hold the id of their row, the tags hold a
  * list of ids, and <Form> diffs the list for us.
  *
@@ -247,6 +253,21 @@ const form = useResourceForm<ContactDetail>({
 
 const { isNew, data } = form
 
+const { vatApiSetup } = storeToRefs(useSystemStore())
+
+/**
+ * The register lookup on the name: on a new company only, and only where the
+ * deployment has a register key. An edit keeps a plain input -- the lookup only
+ * serves to prefill, and the backend grants it under the CREATE scope.
+ */
+const lookupName = computed(() => isNew.value && vatApiSetup.value)
+
+/** The draft got the country's id; its label comes from the entry, so the
+    many2one shows the name without a request. */
+function onCompanyPicked(company: CompanyLookup): void {
+  if (company.country) country.value = company.country
+}
+
 /** The contact's name titles the page once the record has landed: the stored
     one, like the backend's `display_name`, not the draft being typed. */
 const title = computed(() => {
@@ -280,7 +301,16 @@ const title = computed(() => {
       <FormColumns>
         <FieldGroup v-if="draft.is_company">
           <!-- The name is what the backend requires of a company. -->
+          <ContactCompanyLookupName
+            v-if="lookupName"
+            label="Name"
+            required
+            :options="{ maxLength: 255, placeholder: 'Type to search the register…' }"
+            @select="onCompanyPicked"
+          />
+
           <Field
+            v-else
             name="name"
             widget="string"
             label="Name"

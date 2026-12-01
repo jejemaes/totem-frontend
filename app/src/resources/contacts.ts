@@ -206,6 +206,33 @@ export function updateContact(
   return patchJson<ContactDetail>(`/contacts/${encodeURIComponent(id)}/`, payload)
 }
 
+// ---------------------------------------------------------- company lookup
+
+/**
+ * A company as the CBE register describes it, shaped like a contact.
+ *
+ * PARTIAL, and that is the contract: the backend leaves out every key the
+ * register does not fill, rather than sending `null`. And `id` is `null` -- the
+ * entry names no record, it only prefills a new one.
+ */
+export type CompanyLookup = Partial<Omit<ContactDetail, 'id'>> & { id?: null }
+
+/**
+ * GET /contacts/company/name/?search= -- the companies of the register whose
+ * name matches.
+ *
+ * Under `totem.contact.create`: the lookup only serves to prefill a new contact.
+ * `search` must hold 2 characters at least (a 422 otherwise); a deployment with
+ * no register key answers 503, an unreachable register 502.
+ */
+export function lookupCompaniesByName(
+  search: string,
+  signal?: AbortSignal,
+): Promise<CompanyLookup[]> {
+  const query = new URLSearchParams({ search })
+  return apiFetch<CompanyLookup[]>(`/contacts/company/name/?${query}`, { signal })
+}
+
 // ---------------------------------------------------------------- relation
 
 /**
