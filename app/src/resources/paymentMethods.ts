@@ -202,18 +202,6 @@ export function displayPaymentMethod(record: RelationRecord): string {
 }
 
 /**
- * An IBAN in its printed form, by groups of four (`FR76 3000 6000 ...`): the
- * electronic form the backend stores is 27 characters nobody can read back.
- * `null` for no IBAN.
- */
-export function formatIban(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const compact = value.replace(/\s+/g, '').toUpperCase()
-  if (compact === '') return null
-  return compact.match(/.{1,4}/g)?.join(' ') ?? compact
-}
-
-/**
  * The `iban` key of a payment method body, from the keys of a draft -- ALL of
  * them on a create, the edited ones on an update.
  *

@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import Dialog from 'primevue/dialog'
-import { computed, ref, useTemplateRef } from 'vue'
+import Tab from 'primevue/tab'
+import TabList from 'primevue/tablist'
+import TabPanel from 'primevue/tabpanel'
+import TabPanels from 'primevue/tabpanels'
+import Tabs from 'primevue/tabs'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import { useSystemStore } from '@/auth/systemStore'
 import type { FormData } from '@/components/form/context'
@@ -30,6 +35,7 @@ import {
 } from '@/resources/contacts'
 
 import CompanyContactListView from './CompanyContactListView.vue'
+import ContactBankAccountListView from './ContactBankAccountListView.vue'
 
 /*
  * The contact form, for both creating and editing, and with NO router: the record
@@ -52,10 +58,12 @@ import CompanyContactListView from './CompanyContactListView.vue'
  * forth loses nothing, and an unmounted <Field> drops its `required`. What
  * reaches the backend is decided by the payloads below, not by what is mounted.
  *
- * A stored company lists its persons at the bottom (CompanyContactListView),
- * and adding or editing one opens THIS view again in a Dialog -- a
- * self-reference, `mode="dialog"`, with `company` set so a new person starts
- * attached to it.
+ * A stored contact ends with tabs: "Contacts", a company's persons
+ * (CompanyContactListView), and "Bank accounts" (ContactBankAccountListView).
+ * Both are nested resources with their own writes, so the tabs hold no
+ * <Field>: editing an account never makes the contact dirty. Adding or editing
+ * a person opens THIS view again in a Dialog -- a self-reference,
+ * `mode="dialog"`, with `company` set so a new person starts attached to it.
  */
 const props = withDefaults(
   defineProps<{
@@ -313,6 +321,38 @@ const memberCompany = computed<ContactRef | null>(() => {
   }
 })
 
+/**
+ * The tabs, on a stored contact in a PAGE only. Not in a Dialog: a person
+ * opened from its company's list would stack a bank account Dialog on the
+ * contact one -- its accounts are on its own page. And not before the record
+ * has landed: `showMembers` is false meanwhile, and the tab strip would jump.
+ */
+const showTabs = computed(
+  () => props.mode === 'page' && !isNew.value && Boolean(props.id) && record.value !== null,
+)
+
+/**
+ * The open tab: a company opens on its persons, a person on its accounts --
+ * the only tab it has. Re-picked when the stored type changes (a save turning
+ * a company into a person), or the strip would point at a tab that is gone.
+ */
+const tab = ref<'contacts' | 'bank-accounts'>('bank-accounts')
+watch(
+  showMembers,
+  (company) => {
+    tab.value = company ? 'contacts' : 'bank-accounts'
+  },
+  { immediate: true },
+)
+
+/**
+ * The tabs visited. The panels are NOT lazy, so both lists would be mounted --
+ * and fetched -- with the form; each is mounted on its first visit instead,
+ * then KEPT, so going back and forth does not refetch. See BudgetFormView.
+ */
+const seenTabs = ref(new Set<string>())
+watch(tab, (value) => seenTabs.value.add(value), { immediate: true })
+
 const members = useTemplateRef<{ reload(): Promise<void> }>('members')
 
 /*
@@ -496,11 +536,33 @@ const title = computed(() => {
         />
       </FormColumns>
 
-      <!-- Keyed on the id: the routed page reuses this component when only the
-           param changes, and the list must follow. -->
-      <FieldGroup v-if="showMembers && id" title="Contacts">
-        <CompanyContactListView ref="members" :key="id" :company-id="id" @open="openMember" />
-      </FieldGroup>
+      <!-- The lists are keyed on the id: the routed page reuses this component
+           when only the param changes, and they must follow. -->
+      <Tabs v-if="showTabs && id" v-model:value="tab" class="contact-form__tabs">
+        <TabList>
+          <Tab v-if="showMembers" value="contacts">Contacts</Tab>
+          <Tab value="bank-accounts">Bank accounts</Tab>
+        </TabList>
+        <TabPanels>
+          <TabPanel v-if="showMembers" value="contacts">
+            <CompanyContactListView
+              v-if="seenTabs.has('contacts')"
+              ref="members"
+              :key="id"
+              :company-id="id"
+              @open="openMember"
+            />
+          </TabPanel>
+
+          <TabPanel value="bank-accounts">
+            <ContactBankAccountListView
+              v-if="seenTabs.has('bank-accounts')"
+              :key="id"
+              :contact-id="id"
+            />
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
 
       <!-- Teleported to <body>: the form inside is not nested in this one. -->
       <Dialog
@@ -523,3 +585,10 @@ const title = computed(() => {
     </template>
   </FormView>
 </template>
+
+<style scoped>
+/* The panel's own padding sits flush with the fields above. */
+.contact-form__tabs :deep(.p-tabpanels) {
+  padding: 1rem 0 0;
+}
+</style>

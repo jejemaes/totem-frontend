@@ -22,9 +22,9 @@ import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import { useFilter } from '@/composables/useFilter'
+import { formatIban } from '@/resources/bankIdentifiers'
 import {
   deletePaymentMethod,
-  formatIban,
   listPaymentMethods,
   PAYMENT_METHOD_SORTABLE,
   PAYMENT_METHOD_TYPE_CHOICES,
