@@ -14,7 +14,7 @@
  * while both are READ as the nested objects the GET returns.
  */
 
-import { apiFetch, fetchDefaultValues, patchJson, postJson } from '@/api/client'
+import { apiDelete, apiFetch, fetchDefaultValues, patchJson, postJson } from '@/api/client'
 import {
   fetchAllPages,
   fetchDisplayNames,
@@ -94,6 +94,13 @@ export const CONTACT_LIST_FIELDS = [
  * whitelist it.
  */
 export const CONTACT_SORTABLE = ['display_name', 'is_company', 'email', 'city'] as const
+
+/**
+ * The same whitelist for the persons of ONE company (CompanyContactListView),
+ * whose table splits the name in two: the backend orders on `last_name` and
+ * `first_name` as well. `mobile` stays out -- the backend does not accept it.
+ */
+export const CONTACT_MEMBER_SORTABLE = ['last_name', 'first_name', 'email', 'city'] as const
 
 /**
  * A `type` and not an `interface`: only type aliases get the implicit index
@@ -204,6 +211,14 @@ export function updateContact(
   payload: ContactUpdatePayload,
 ): Promise<ContactDetail> {
   return patchJson<ContactDetail>(`/contacts/${encodeURIComponent(id)}/`, payload)
+}
+
+/**
+ * DELETE /contacts/{id}/, under `totem.contact.delete`. The persons of a deleted
+ * company are kept, their `parent` set to NULL by the backend (`SET_NULL`).
+ */
+export function deleteContact(id: string): Promise<void> {
+  return apiDelete(`/contacts/${encodeURIComponent(id)}/`)
 }
 
 // ---------------------------------------------------------- company lookup
