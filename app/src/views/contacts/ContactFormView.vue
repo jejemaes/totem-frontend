@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
+import Dialog from 'primevue/dialog'
+import { computed, ref, useTemplateRef } from 'vue'
 
 import { useSystemStore } from '@/auth/systemStore'
 import type { FormData } from '@/components/form/context'
@@ -28,6 +29,8 @@ import {
   type ContactUpdatePayload,
 } from '@/resources/contacts'
 
+import CompanyContactListView from './CompanyContactListView.vue'
+
 /*
  * The contact form, for both creating and editing, and with NO router: the record
  * comes in as the `id` prop and every way out is an event -- the routed page
@@ -48,11 +51,27 @@ import {
  * unmounted, not cleared: their values stay in the draft, so switching back and
  * forth loses nothing, and an unmounted <Field> drops its `required`. What
  * reaches the backend is decided by the payloads below, not by what is mounted.
+ *
+ * A stored company lists its persons at the bottom (CompanyContactListView),
+ * and adding or editing one opens THIS view again in a Dialog -- a
+ * self-reference, `mode="dialog"`, with `company` set so a new person starts
+ * attached to it.
  */
-const props = defineProps<{
-  /** `null` creates. A prop rather than the route param, so a modal can drive it. */
-  id: string | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** `null` creates. A prop rather than the route param, so a modal can drive it. */
+    id: string | null
+    /** 'dialog' inside a Dialog: no card, no leave guard, no record pager. */
+    mode?: 'page' | 'dialog'
+    /**
+     * The company a NEW contact is created in: it starts as a person whose
+     * `parent` is this one, and the Type switch is hidden. Ignored on an edit,
+     * which shows what is stored. Off by default.
+     */
+    company?: ContactRef | null
+  }>(),
+  { mode: 'page', company: null },
+)
 
 const emit = defineEmits<{
   saved: [contact: ContactDetail, mode: 'create' | 'edit']
@@ -239,7 +258,13 @@ const form = useResourceForm<ContactDetail>({
     tags: contact.tags?.map((tag) => tag.id) ?? [],
   }),
   fetchOne: fetchContact,
-  fetchDefaults: fetchContactDefaults,
+  // The company overlays the server's defaults rather than the static ones: a
+  // server-answered `parent` would otherwise win. And as a nested record, so
+  // `onLoaded` hands the many2one its label without a request.
+  fetchDefaults: async (signal) => {
+    const defaults = await fetchContactDefaults(signal)
+    return props.company ? { ...defaults, is_company: false, parent: props.company } : defaults
+  },
   onLoaded: (contact) => {
     country.value = contact?.country ?? null
     parent.value = contact?.parent ?? null
@@ -251,7 +276,7 @@ const form = useResourceForm<ContactDetail>({
   onSaved: (contact, mode) => emit('saved', contact, mode),
 })
 
-const { isNew, data } = form
+const { isNew, data, record } = form
 
 const { vatApiSetup } = storeToRefs(useSystemStore())
 
@@ -266,6 +291,49 @@ const lookupName = computed(() => isNew.value && vatApiSetup.value)
     many2one shows the name without a request. */
 function onCompanyPicked(company: CompanyLookup): void {
   if (company.country) country.value = company.country
+}
+
+/**
+ * The persons list, on a company as STORED: flipping the Type switch of an
+ * unsaved edit must neither show it nor hide it.
+ */
+const showMembers = computed(() => !isNew.value && record.value?.is_company === true)
+
+/**
+ * The company the persons list is about, as a new person's `parent`. The
+ * stored record is untyped (`Record<string, unknown>`), hence the narrowing.
+ */
+const memberCompany = computed<ContactRef | null>(() => {
+  if (!props.id || !record.value) return null
+  const label = record.value.display_name
+  return {
+    id: props.id,
+    display_name: typeof label === 'string' ? label : null,
+    is_company: true,
+  }
+})
+
+const members = useTemplateRef<{ reload(): Promise<void> }>('members')
+
+/*
+ * The Dialog. `memberKey` changes on every open so a FRESH form is mounted
+ * each time: reusing the previous one would open "New contact" on the draft of
+ * the person edited before.
+ */
+const memberVisible = ref(false)
+const memberKey = ref(0)
+const memberId = ref<string | null>(null)
+const memberTitle = ref('')
+
+function openMember(id: string | null): void {
+  memberId.value = id
+  memberKey.value += 1
+  memberVisible.value = true
+}
+
+function onMemberSaved(): void {
+  memberVisible.value = false
+  void members.value?.reload()
 }
 
 /** The contact's name titles the page once the record has landed: the stored
@@ -284,13 +352,16 @@ const title = computed(() => {
   <FormView
     :form="form"
     :title="title"
+    :mode="mode"
     :skeleton="8"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >
     <template #default="{ draft }">
-      <!-- First: it decides which of the fields below are shown. -->
+      <!-- First: it decides which of the fields below are shown. Hidden for a
+           person created from its company: it can only be a person. -->
       <Field
+        v-if="!(isNew && company)"
         name="is_company"
         widget="boolean_toggle"
         label="Type"
@@ -424,6 +495,31 @@ const title = computed(() => {
           }"
         />
       </FormColumns>
+
+      <!-- Keyed on the id: the routed page reuses this component when only the
+           param changes, and the list must follow. -->
+      <FieldGroup v-if="showMembers && id" title="Contacts">
+        <CompanyContactListView ref="members" :key="id" :company-id="id" @open="openMember" />
+      </FieldGroup>
+
+      <!-- Teleported to <body>: the form inside is not nested in this one. -->
+      <Dialog
+        v-if="showMembers"
+        v-model:visible="memberVisible"
+        modal
+        :header="memberTitle"
+        :style="{ width: '48rem' }"
+      >
+        <ContactFormView
+          :key="memberKey"
+          :id="memberId"
+          mode="dialog"
+          :company="memberCompany"
+          @saved="onMemberSaved"
+          @cancel="memberVisible = false"
+          @title="memberTitle = $event"
+        />
+      </Dialog>
     </template>
   </FormView>
 </template>
