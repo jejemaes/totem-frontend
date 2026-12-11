@@ -124,6 +124,13 @@ export interface FieldOptions {
    * guessed from the URL's extension -- unreliable on a signed private URL.
    */
   mimetypeField?: string
+  /**
+   * FileViewerField: no "Open in a new tab" / "Download" under a drawn image,
+   * for a form that already offers its own (DocumentFormView). OFF by default:
+   * an image that fails to load, and a file drawn as an icon, keep them --
+   * they are then the only way to the file.
+   */
+  hideLinks?: boolean
   /** BooleanField: force the control shape instead of deriving it from `required`. */
   display?: 'radio' | 'select'
   /**

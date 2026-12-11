@@ -7,6 +7,7 @@ import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 import { computed, ref, watch } from 'vue'
 
+import { fileKind } from '@/components/file/fileViewer'
 import { formatFileSize } from '@/components/fileSize'
 import type { FormData } from '@/components/form/context'
 import Field from '@/components/form/fields/Field.vue'
@@ -47,6 +48,13 @@ import { displayUser, searchUsers, type UserRef } from '@/resources/users'
  * its dirtiness (`hasExternalChanges`), its `required` check (`onSave`) and
  * the backend's errors on `file` (`fileError`). Picked on a create only: the
  * update schema has no file, a new file is a new document.
+ *
+ * The Content tab is a text's HTML editor or, on a stored file the browser
+ * can draw (an image, a PDF), the file itself through the `file_viewer`
+ * widget, as on ExpenseFormView: `file` and `mimetype` are in the draft for
+ * it, sent by no payload builder. Any other file has no Content tab -- its
+ * viewer would only repeat the Download button. The PDF viewer waits for a
+ * width before fetching, so the hidden panel downloads nothing.
  *
  * The tabs are NOT lazy, as on BudgetFormView: a lazy TabPanel unmounts its
  * <Field>s, which would drop out of `values` while another tab shows.
@@ -137,6 +145,7 @@ const form = useResourceForm<DocumentDetail>({
     user: null,
     contact: null,
     tags: [],
+    file: null,
     mimetype: null,
     size: null,
     create_date: null,
@@ -149,6 +158,8 @@ const form = useResourceForm<DocumentDetail>({
     user: document.user?.id ?? null,
     contact: document.contact?.id ?? null,
     tags: document.tags?.map((tag) => tag.id) ?? [],
+    // Shown by the Content tab's viewer; named by no payload builder.
+    file: document.file,
     mimetype: document.mimetype,
     // Formatted here, once: the field only displays it.
     size: formatFileSize(document.size),
@@ -197,10 +208,23 @@ function onSave(values: FormData, changed?: FormData): void {
   void form.save(values, changed)
 }
 
-/** The text opens on its content, a file on its information. */
-const tab = ref(documentType.value === 'text' ? 'content' : 'info')
-watch(documentType, (type) => {
-  tab.value = type === 'text' ? 'content' : 'info'
+/**
+ * A stored file the viewer can draw -- the record's, not the draft's, though
+ * both agree: neither key is ever edited.
+ */
+const hasPreview = computed(() => {
+  const stored = record.value
+  if (!stored?.file) return false
+  return fileKind(stored.mimetype, stored.file) !== 'other'
+})
+
+/** Whether the Content tab exists: a text's editor, or a file's viewer. */
+const hasContent = computed(() => documentType.value === 'text' || hasPreview.value)
+
+/** The document opens on its content when it has one, on its information otherwise. */
+const tab = ref(hasContent.value ? 'content' : 'info')
+watch(hasContent, (content) => {
+  tab.value = content ? 'content' : 'info'
 })
 
 const title = computed(() => {
@@ -302,7 +326,7 @@ const title = computed(() => {
 
     <Tabs v-model:value="tab" class="document-form__tabs">
       <TabList>
-        <Tab v-if="documentType === 'text'" value="content">Content</Tab>
+        <Tab v-if="hasContent" value="content">Content</Tab>
         <Tab value="info">Information</Tab>
       </TabList>
       <TabPanels>
@@ -313,6 +337,16 @@ const title = computed(() => {
             name="text_content"
             widget="html"
             :options="{ rows: 16, placeholder: 'Write the document…' }"
+          />
+        </TabPanel>
+
+        <!-- An existing file is fixed: shown, never replaced. -->
+        <TabPanel v-else-if="hasPreview" value="content">
+          <!-- No links under the image: the Download button above already is one. -->
+          <Field
+            name="file"
+            widget="file_viewer"
+            :options="{ mimetypeField: 'mimetype', hideLinks: true }"
           />
         </TabPanel>
 

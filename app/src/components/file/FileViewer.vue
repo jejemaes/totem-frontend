@@ -22,6 +22,11 @@ const props = defineProps<{
   url: string | null
   /** The file's type, when the caller knows it. Else guessed from the URL. */
   mimetype?: string | null
+  /**
+   * No links under a drawn image, for a caller showing its own. A failed image
+   * or an icon keeps them: nothing else would lead to the file.
+   */
+  hideLinks?: boolean
 }>()
 
 const kind = computed(() => fileKind(props.mimetype, props.url))
@@ -85,7 +90,7 @@ watch(
         </small>
       </div>
 
-      <div class="file-viewer__actions">
+      <div v-if="!hideLinks || kind !== 'image' || imageFailed" class="file-viewer__actions">
         <Button
           as="a"
           :href="url"

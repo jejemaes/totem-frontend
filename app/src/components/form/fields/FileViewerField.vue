@@ -27,11 +27,13 @@ const mimetype = computed(() => {
   const value = key ? props.values?.[key] : undefined
   return typeof value === 'string' ? value : null
 })
+
+const hideLinks = computed(() => props.options?.hideLinks === true)
 </script>
 
 <template>
   <!-- No input-id: a viewer has no single focusable element. -->
   <FieldWrapper :label="label" :help="help" :required="required" :error="error">
-    <FileViewer :url="url" :mimetype="mimetype" />
+    <FileViewer :url="url" :mimetype="mimetype" :hide-links="hideLinks" />
   </FieldWrapper>
 </template>
