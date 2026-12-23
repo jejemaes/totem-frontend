@@ -8,10 +8,14 @@
  * anything else -- a text, a spreadsheet, a file whose preview failed -- gets
  * its type's icon, so the grid keeps one height. Router-free like every view:
  * a click on a card emits `open`, and the page decides it is a route push.
+ *
+ * What a card can do sits in its "⋮" menu, as record actions: Download, on a
+ * file only -- a text has none. It reads `file`, which no <Field> declares,
+ * hence `extra-fields`.
  */
-import Button from 'primevue/button'
 import { useTemplateRef } from 'vue'
 
+import type { RecordAction } from '@/components/actions/actions'
 import CardView from '@/components/card/CardView.vue'
 import Field from '@/components/card/Field.vue'
 import type { CardRecord } from '@/components/card/fields/types'
@@ -61,6 +65,33 @@ function document(record: CardRecord): DocumentRow {
  */
 const USER_OPTIONS = { relationDisplay: displayUser }
 
+/**
+ * A click on a throwaway `<a download>`: the URL is signed and same-origin, so
+ * the browser saves the file under its name rather than opening it.
+ * `window.open` would display a PDF or an image instead, and be blocked as a
+ * popup once the menu's click is no longer the current gesture.
+ */
+function download(document: DocumentRow): void {
+  if (!document.file) return
+  const link = window.document.createElement('a')
+  link.href = document.file
+  link.download = document.name
+  link.click()
+}
+
+const MENU: RecordAction<DocumentRow>[] = [
+  {
+    key: 'download',
+    label: 'Download',
+    icon: 'pi pi-download',
+    condition: (document) => typeof document.file === 'string' && document.file !== '',
+    run: ([document]) => download(document),
+  },
+]
+
+/** The key the menu reads, which no <Field> of the card declares. */
+const EXTRA_FIELDS = ['file']
+
 const cards = useTemplateRef<{ reload(): Promise<void> }>('cards')
 
 defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.resolve() })
@@ -77,6 +108,8 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
     :page-size="pageSize"
     :sync-url="syncUrl"
     empty-text="No document."
+    :menu="MENU"
+    :extra-fields="EXTRA_FIELDS"
     @click="emit('open', String($event.id))"
     @loaded="emit('loaded', $event)"
   >
@@ -135,25 +168,7 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
     </template>
 
     <template #footer>
-      <div class="document-cards__footer">
-        <Field name="tags" widget="many2many_tags" />
-        <!-- A plain link, so the card's own click leaves it alone
-             (isInteractiveTarget). A text has no file to download. -->
-        <Field name="file">
-          <template #default="{ value }">
-            <Button
-              v-if="typeof value === 'string' && value"
-              as="a"
-              :href="value"
-              download
-              label="Download"
-              icon="pi pi-download"
-              size="small"
-              outlined
-            />
-          </template>
-        </Field>
-      </div>
+      <Field name="tags" widget="many2many_tags" />
     </template>
   </CardView>
 </template>
@@ -189,14 +204,6 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
 .document-cards__details {
   display: grid;
   gap: 0.35rem;
-}
-
-/* Tags above, Download below: on one line, a card with many tags squeezed
-   the button, and the button's position moved from card to card. */
-.document-cards__footer {
-  display: grid;
-  justify-items: start;
-  gap: 0.75rem;
 }
 
 .document-cards__empty {
