@@ -98,6 +98,25 @@ describe('useActionRunner', () => {
     expect(runner.error.value).toBe('Forbidden.')
   })
 
+  it('keeps the per-field messages apart, for a form to put on its fields', async () => {
+    const { runner } = mount()
+
+    const refused = new ApiError('Required to confirm the expense.', 422, {
+      date: 'Required to confirm the expense.',
+    })
+    await runner.execute(action({ run: () => Promise.reject(refused) }), [doc])
+    expect(runner.fieldErrors.value).toEqual({ date: 'Required to confirm the expense.' })
+    // The banner still says it: the container may have no such field.
+    expect(runner.error.value).toBe('Required to confirm the expense.')
+
+    const mixed = new ApiError('x', 422, { [NON_FIELD]: 'Already published.', name: 'Too long.' })
+    await runner.execute(action({ run: () => Promise.reject(mixed) }), [doc])
+    expect(runner.fieldErrors.value).toEqual({ name: 'Too long.' })
+
+    await runner.execute(action(), [doc])
+    expect(runner.fieldErrors.value).toEqual({})
+  })
+
   it('names the action on any other failure, and clears it on the next run', async () => {
     const { runner } = mount()
 

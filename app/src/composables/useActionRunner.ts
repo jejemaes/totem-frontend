@@ -39,6 +39,14 @@ export interface ActionRunner {
   running: Ref<string | null>
   /** The last refusal, for the container's banner. Cleared by the next run. */
   error: Ref<string | null>
+  /**
+   * The per-field messages of that refusal, keyed by the public field name --
+   * `NON_FIELD` left out, it is the banner's. A form puts them on its fields
+   * (an action refused for a missing date highlights the date); a card or a
+   * list has no field to put them on and shows the banner alone. A new object
+   * on every write, cleared by the next run.
+   */
+  fieldErrors: Ref<Record<string, string>>
   execute<R>(action: RecordAction<R>, records: R[]): Promise<ActionOutcome<R>>
 }
 
@@ -65,6 +73,7 @@ function confirmDialog(): AskConfirmation {
 export function useActionRunner(ask: AskConfirmation = confirmDialog()): ActionRunner {
   const running = ref<string | null>(null)
   const error = ref<string | null>(null)
+  const fieldErrors = ref<Record<string, string>>({})
 
   // A run outliving its container -- the Dialog closed mid-request -- must not
   // have its follow-up (a re-seed, a reload) act on a torn-down view.
@@ -77,6 +86,7 @@ export function useActionRunner(ask: AskConfirmation = confirmDialog()): ActionR
     if (running.value !== null || !records.length) return { status: 'skipped' }
 
     error.value = null
+    fieldErrors.value = {}
     if (action.confirm && !(await ask(action.confirm))) return { status: 'skipped' }
     // Checked again: a second action may have started while the dialog was up.
     if (running.value !== null || disposed) return { status: 'skipped' }
@@ -87,17 +97,24 @@ export function useActionRunner(ask: AskConfirmation = confirmDialog()): ActionR
       return disposed ? { status: 'skipped' } : { status: 'done', result }
     } catch (caught) {
       if (disposed) return { status: 'skipped' }
-      // `__all__` carries what the backend could not attach to a field; an
-      // action has no field to attach anything to, so any field message will do.
+      // `__all__` carries what the backend could not attach to a field. The
+      // banner still reads every field message when there is none: a
+      // container without fields -- or a form without THAT field -- has
+      // nowhere else to show it.
       error.value =
         caught instanceof ApiError
           ? (caught.fields?.[NON_FIELD] ?? caught.message)
           : `Could not run “${action.label}”.`
+      if (caught instanceof ApiError && caught.fields) {
+        fieldErrors.value = Object.fromEntries(
+          Object.entries(caught.fields).filter(([name]) => name !== NON_FIELD),
+        )
+      }
       return { status: 'failed' }
     } finally {
       running.value = null
     }
   }
 
-  return { running, error, execute }
+  return { running, error, fieldErrors, execute }
 }
