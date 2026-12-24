@@ -1,23 +1,44 @@
 import { describe, expect, it } from 'vitest'
 
-import { displayExpense, expenseFormData, expensePaymentStatusLabel } from './expenses'
+import {
+  displayExpense,
+  expenseFormData,
+  expensePaymentStatusLabel,
+  expenseStatusLabel,
+  expenseStatusSeverity,
+  expenseTypeLabel,
+} from './expenses'
 
-const REQUIRED = { contact: 'c', account: 'a', date: '2026-11-02', amount_total: 120.5 }
+const COMPLETE = {
+  contact: 'c',
+  account: 'a',
+  date: '2026-11-02',
+  amount_subtotal: 100,
+  amount_tax: 20.5,
+}
 
 describe('expenseFormData', () => {
   it('leaves a null out, since a form part cannot carry one', () => {
-    const body = expenseFormData({ ...REQUIRED, reference: null, due_date: null }, null)
-    expect([...body.keys()]).toEqual(['contact', 'account', 'date', 'amount_total'])
+    const body = expenseFormData({ ...COMPLETE, reference: null, due_date: null }, null)
+    expect([...body.keys()]).toEqual(['contact', 'account', 'date', 'amount_subtotal', 'amount_tax'])
   })
 
-  it('sends the amount as its decimal string', () => {
-    expect(expenseFormData(REQUIRED, null).get('amount_total')).toBe('120.5')
+  it('sends a draft with nothing but a name', () => {
+    const body = expenseFormData({ name: 'Taxi', contact: null, amount_subtotal: null }, null)
+    expect([...body.keys()]).toEqual(['name'])
+  })
+
+  it('sends the amounts as their decimal strings, never a total', () => {
+    const body = expenseFormData(COMPLETE, null)
+    expect(body.get('amount_subtotal')).toBe('100')
+    expect(body.get('amount_tax')).toBe('20.5')
+    expect(body.has('amount_total')).toBe(false)
   })
 
   it('puts the file under `file_content`, only when there is one', () => {
     const file = new Blob(['%PDF'], { type: 'application/pdf' })
-    expect(expenseFormData(REQUIRED, file).get('file_content')).toBeInstanceOf(Blob)
-    expect(expenseFormData(REQUIRED, null).has('file_content')).toBe(false)
+    expect(expenseFormData(COMPLETE, file).get('file_content')).toBeInstanceOf(Blob)
+    expect(expenseFormData(COMPLETE, null).has('file_content')).toBe(false)
   })
 })
 
@@ -47,5 +68,30 @@ describe('expensePaymentStatusLabel', () => {
     expect(expensePaymentStatusLabel('partially_paid')).toBe('Partially paid')
     expect(expensePaymentStatusLabel('refunded')).toBe('refunded')
     expect(expensePaymentStatusLabel(null)).toBe('')
+  })
+})
+
+describe('expenseStatusLabel', () => {
+  it('labels a known status, and shows an unknown one raw', () => {
+    expect(expenseStatusLabel('done')).toBe('Done')
+    expect(expenseStatusLabel('archived')).toBe('archived')
+    expect(expenseStatusLabel(undefined)).toBe('')
+  })
+})
+
+describe('expenseStatusSeverity', () => {
+  it('reads done green, cancelled red, anything else neutral', () => {
+    expect(expenseStatusSeverity('done')).toBe('success')
+    expect(expenseStatusSeverity('cancelled')).toBe('danger')
+    expect(expenseStatusSeverity('draft')).toBe('secondary')
+    expect(expenseStatusSeverity(null)).toBe('secondary')
+  })
+})
+
+describe('expenseTypeLabel', () => {
+  it('labels a known type, and shows an unknown one raw', () => {
+    expect(expenseTypeLabel('receipt')).toBe('Receipt')
+    expect(expenseTypeLabel('credit_note')).toBe('credit_note')
+    expect(expenseTypeLabel(null)).toBe('')
   })
 })
