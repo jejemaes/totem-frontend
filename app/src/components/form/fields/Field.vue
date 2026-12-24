@@ -19,6 +19,7 @@ import MediaImageField from './MediaImageField.vue'
 import MonetaryField from './MonetaryField.vue'
 import PasswordField from './PasswordField.vue'
 import SelectionField from './SelectionField.vue'
+import SelectionToggleField from './SelectionToggleField.vue'
 import TextField from './TextField.vue'
 import type { FieldProps, FieldValue, Widget } from './types'
 
@@ -47,6 +48,7 @@ const WIDGETS: Record<Widget, Component> = {
   float: FloatField,
   monetary: MonetaryField,
   selection: SelectionField,
+  selection_toggle: SelectionToggleField,
   date: DateField,
   datetime: DateTimeField,
   color: ColorIntegerField,

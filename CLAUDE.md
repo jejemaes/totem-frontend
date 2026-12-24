@@ -475,7 +475,7 @@ create form or a Dialog draws none.
 ### Where field types are registered — two places, both in `form/fields/`
 
 1. The `Widget` union in `types.ts`: `string`, `boolean`, `boolean_toggle`, `text`, `integer`,
-   `float`, `monetary`, `selection`, `date`, `datetime`, `color`, `many2one`, `many2many_tags`, `media_image`, `html`, `password`, `file_viewer`.
+   `float`, `monetary`, `selection`, `selection_toggle`, `date`, `datetime`, `color`, `many2one`, `many2many_tags`, `media_image`, `html`, `password`, `file_viewer`.
 2. The `WIDGETS: Record<Widget, Component>` map in `Field.vue` — *"the one and only widget →
    component registry"*. The `Record<Widget, …>` type is deliberate: adding a member to the union
    without its component becomes a compile error rather than a blank field at runtime. An unknown
@@ -791,6 +791,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | `HtmlField.vue`                | `html.ts`               |
 | `PasswordField.vue`            | `password.ts`           |
 | `BooleanToggleField.vue`       | `booleanToggle.ts`      |
+| `SelectionToggleField.vue`     | `selectionToggle.ts`    |
 | `FieldSwitch.vue`              | `fieldSwitch.ts`        |
 | `UserRolesSelectionWidget.vue` | `userRolesSelection.ts` |
 | `ContactCompanyLookupName.vue` | `contactCompanyLookup.ts` |
