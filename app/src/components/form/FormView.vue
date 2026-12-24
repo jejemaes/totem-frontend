@@ -230,12 +230,25 @@ const actionsDisabled = computed(
  * when the action asks for one, and not at all otherwise (it opened a Dialog,
  * it changed nothing). Neither when the user moved to another record
  * meanwhile (the pager stays usable): that record is not the one acted on.
+ *
+ * A refusal keyed by field -- a confirm refused for a missing date -- lands on
+ * those fields, through the same `fieldErrors` a save's 422 writes: <Form>
+ * already draws them, and drops each one once its field is edited. A field
+ * the form does not show only has the banner. Written on the form's own ref,
+ * not merged into <Form>: an action runs on a clean form, so no save error is
+ * there to lose -- and a save clears them like its own.
  */
 async function runAction(action: RecordAction<object>): Promise<void> {
   const current = record.value
   if (!current || actionsDisabled.value) return
   const outcome = await runner.execute(action, [current])
-  if (outcome.status !== 'done' || record.value !== current) return
+  if (record.value !== current) return
+  if (outcome.status === 'failed') {
+    fieldErrors.value = runner.fieldErrors.value
+    return
+  }
+  if (outcome.status !== 'done') return
+  fieldErrors.value = {}
   const result = outcome.result
   // The detail its own endpoint answers, whatever its declared type.
   if (result && typeof result === 'object') {
