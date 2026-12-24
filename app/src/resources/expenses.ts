@@ -9,8 +9,15 @@
  *   optional `file_content` part, the original PDF or image. The UPDATE is
  *   JSON and has no file -- the backend could not store a new one through a
  *   queryset update -- so a file is attached at creation or never.
- * - `number` (`EXP/<year>/<sequence>`), `file_mimetype` and the three paid
- *   amounts are the backend's: in no write schema.
+ * - `number` (`EXP/<year>/<sequence>`), `file_mimetype`, `amount_total` (the
+ *   subtotal plus the tax, a generated column) and the three paid amounts are
+ *   the backend's: in no write schema.
+ *
+ * The STATUS is in no write schema either: an expense is created a draft --
+ * possibly incomplete, a receipt captured before anyone reads it -- and moves
+ * only through `confirm/` (draft -> done, books its movement, requires what
+ * that movement needs) and `reset/` (done -> draft). Once done, the fields its
+ * movement copies are locked until it is reset.
  *
  * The payments of an expense live under it (`/{id}/payments/`), behind the
  * EXPENSE's scopes: reading them is reading the expense, writing them is
@@ -49,6 +56,42 @@ export const EXPENSE_MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 /** What the backend accepts as the file: a PDF or an image. A picker hint only. */
 export const EXPENSE_FILE_ACCEPT = 'application/pdf,image/*'
 
+/** The backend's `ExpenseStatus`: a draft counts nowhere, a done one is booked. */
+export type ExpenseStatus = 'draft' | 'done' | 'cancelled'
+
+export const EXPENSE_STATUS_CHOICES = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'done', label: 'Done' },
+  { value: 'cancelled', label: 'Cancelled' },
+] as const satisfies readonly { value: ExpenseStatus; label: string }[]
+
+/** The label of a status, the raw value when the backend grew one unknown here. */
+export function expenseStatusLabel(status: unknown): string {
+  const choice = EXPENSE_STATUS_CHOICES.find((entry) => entry.value === status)
+  return choice?.label ?? (typeof status === 'string' ? status : '')
+}
+
+/** The PrimeVue `Tag` severity of a status: done reads green, cancelled red. */
+export function expenseStatusSeverity(status: unknown): 'secondary' | 'success' | 'danger' {
+  if (status === 'done') return 'success'
+  if (status === 'cancelled') return 'danger'
+  return 'secondary'
+}
+
+/** The backend's `ExpenseType`. Always editable: its movement does not copy it. */
+export type ExpenseType = 'invoice' | 'receipt'
+
+export const EXPENSE_TYPE_CHOICES = [
+  { value: 'invoice', label: 'Invoice' },
+  { value: 'receipt', label: 'Receipt' },
+] as const satisfies readonly { value: ExpenseType; label: string }[]
+
+/** The label of a type, the raw value when the backend grew one unknown here. */
+export function expenseTypeLabel(type: unknown): string {
+  const choice = EXPENSE_TYPE_CHOICES.find((entry) => entry.value === type)
+  return choice?.label ?? (typeof type === 'string' ? type : '')
+}
+
 /** The backend's `ExpensePaymentStatus`, derived from the done payments. */
 export type ExpensePaymentStatus = 'not_paid' | 'partially_paid' | 'paid'
 
@@ -83,12 +126,15 @@ export type ExpenseRow = {
   id: string
   /** `EXP/<year>/<sequence>`, assigned at creation. */
   number: string
+  /** Changed by the confirm and reset actions only. */
+  status: ExpenseStatus
+  type: ExpenseType
   /** A label of the user's own, describing the expense. */
   name: string | null
   /** The number of the SUPPLIER's own invoice or receipt. */
   reference: string | null
-  /** `YYYY-MM-DD`. Never in the future. */
-  date: string
+  /** `YYYY-MM-DD`. Never in the future. Null on an incomplete draft. */
+  date: string | null
   due_date: string | null
   /** The supplier who issued it. */
   contact: ContactRef | null
@@ -99,7 +145,12 @@ export type ExpenseRow = {
    * editable on each movement. General, or owned by `account`.
    */
   category: AccountCategoryRef | null
-  amount_total: Amount
+  /** Before tip and tax. Null on an incomplete draft. */
+  amount_subtotal: Amount | null
+  /** Never null: zero on most receipts. */
+  amount_tax: Amount
+  /** The subtotal plus the tax, null while the subtotal is. Read-only. */
+  amount_total: Amount | null
   currency_code: CurrencyCode
   /** Sum of the DONE payments: a pending one is not money gone yet. */
   amount_paid: Amount | null
@@ -116,6 +167,8 @@ export type ExpenseRow = {
 export const EXPENSE_LIST_FIELDS = [
   'id',
   'number',
+  'status',
+  'type',
   'name',
   'reference',
   'date',
@@ -123,6 +176,8 @@ export const EXPENSE_LIST_FIELDS = [
   'contact',
   'account',
   'category',
+  'amount_subtotal',
+  'amount_tax',
   'amount_total',
   'currency_code',
   'amount_paid',
@@ -137,6 +192,8 @@ export const EXPENSE_SORTABLE = [
   'number',
   'date',
   'due_date',
+  'amount_subtotal',
+  'amount_tax',
   'amount_total',
   'amount_paid',
   'amount_residual',
@@ -154,6 +211,8 @@ export type ExpenseFilters = {
   account?: string | string[] | null
   /** `null` among the items keeps the expenses without a category. */
   category?: string | string[] | null
+  status?: string | string[] | null
+  type?: string | string[] | null
   payment_status?: string | string[] | null
   /** Inclusive, `YYYY-MM-DD`. */
   date_from?: string | null
@@ -184,15 +243,24 @@ export function fetchExpenseDefaults(signal?: AbortSignal): Promise<Partial<Expe
   return fetchDefaultValues<ExpenseDetail>(PATH, signal)
 }
 
+/**
+ * Every key optional: a draft may be incomplete, and `confirm/` refuses the
+ * one missing a name, a date, a contact, an account or a subtotal. No
+ * `amount_total`: the backend derives it.
+ */
 export interface ExpenseCreatePayload {
+  /** Defaults to `invoice` server-side. */
+  type?: ExpenseType | null
   /** A contact id. */
-  contact: string
+  contact?: string | null
   /** An account id. */
-  account: string
+  account?: string | null
   /** `YYYY-MM-DD`. */
-  date: string
-  /** Positive: the backend refuses zero and below. */
-  amount_total: number
+  date?: string | null
+  /** Before tip and tax. */
+  amount_subtotal?: number | null
+  /** Defaults to 0 server-side, and is never null there. */
+  amount_tax?: number | null
   /**
    * A category id, or `null`. General, or owned by `account`: another
    * account's is a 422 on `category`.
@@ -218,11 +286,13 @@ export interface ExpenseCreatePayload {
 export function expenseFormData(payload: ExpenseCreatePayload, file: Blob | null): FormData {
   const body = new FormData()
   const keys = [
+    'type',
     'contact',
     'account',
     'category',
     'date',
-    'amount_total',
+    'amount_subtotal',
+    'amount_tax',
     'name',
     'reference',
     'due_date',
@@ -263,6 +333,34 @@ export function updateExpense(id: string, payload: ExpenseUpdatePayload): Promis
  */
 export function deleteExpense(id: string): Promise<void> {
   return apiDelete(detailPath(id))
+}
+
+// ------------------------------------------------------------- status
+
+/**
+ * The body of a status action is the LIST's filters, flat -- `id` being the
+ * selection, comma-joined like in a query string. Never empty: the backend
+ * refuses a selection without a filter, which would be every expense.
+ */
+function statusBody(ids: string[]): { id: string } {
+  return { id: ids.join(',') }
+}
+
+/**
+ * Draft -> done, booking the movement of each. All or nothing: a 422 keyed by
+ * the expense refused -- not a draft, or missing a name, a date, a contact, an
+ * account or a subtotal. Answers 204: read the expense again for its status.
+ */
+export function confirmExpenses(ids: string[]): Promise<void> {
+  return postJson<void>(`${PATH}confirm/`, statusBody(ids))
+}
+
+/**
+ * Done -> draft, deleting the movement. Refused while a payment is not
+ * cancelled: once a draft, its amount could drop under what was paid.
+ */
+export function resetExpenses(ids: string[]): Promise<void> {
+  return postJson<void>(`${PATH}reset/`, statusBody(ids))
 }
 
 // ------------------------------------------------------------- payments

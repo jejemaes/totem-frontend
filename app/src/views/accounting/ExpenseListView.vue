@@ -5,7 +5,11 @@
  * ContactTagListView for the contract in full.
  *
  * Every serialised field but the file and the description has a column, the
- * secondary ones OFF by default -- the cog ticks them.
+ * secondary ones OFF by default -- the cog ticks them. The total is the one
+ * amount shown: the subtotal and the tax it sums are in the cog.
+ *
+ * Two statuses, two columns: the expense's own (draft, done, cancelled) and
+ * its payment status, headed "Payment" so the two never read alike.
  */
 import Button from 'primevue/button'
 import Message from 'primevue/message'
@@ -33,6 +37,9 @@ import {
   EXPENSE_SORTABLE,
   expensePaymentStatusLabel,
   expensePaymentStatusSeverity,
+  expenseStatusLabel,
+  expenseStatusSeverity,
+  expenseTypeLabel,
   listExpenses,
   type ExpenseFilters,
   type ExpenseRow,
@@ -213,6 +220,20 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       </template>
     </Field>
 
+    <Field name="status" label="Status" :width="10">
+      <template #default="{ value }">
+        <Tag
+          v-if="value"
+          :value="expenseStatusLabel(value)"
+          :severity="expenseStatusSeverity(value)"
+        />
+      </template>
+    </Field>
+
+    <Field name="type" label="Type" :width="10">
+      <template #default="{ value }">{{ expenseTypeLabel(value) }}</template>
+    </Field>
+
     <Field name="name" label="Name" />
 
     <Field name="reference" label="Reference" :width="12" />
@@ -248,6 +269,26 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 
     <!-- A monetary column asks for `currency_code` itself, ticked or not. -->
     <Field
+      name="amount_subtotal"
+      widget="monetary"
+      label="Subtotal"
+      sortable
+      :width="12"
+      :default-display="false"
+      :options="MONETARY"
+    />
+
+    <Field
+      name="amount_tax"
+      widget="monetary"
+      label="Tax"
+      sortable
+      :width="12"
+      :default-display="false"
+      :options="MONETARY"
+    />
+
+    <Field
       name="amount_total"
       widget="monetary"
       label="Total"
@@ -277,7 +318,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 
     <Field name="currency_code" label="Currency" :width="8" :default-display="false" />
 
-    <Field name="payment_status" label="Status" :width="12">
+    <Field name="payment_status" label="Payment" :width="12">
       <template #default="{ value }">
         <Tag
           v-if="value"

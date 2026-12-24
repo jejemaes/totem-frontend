@@ -7,6 +7,7 @@ import Tabs from 'primevue/tabs'
 import Tag from 'primevue/tag'
 import { computed, ref, watch } from 'vue'
 
+import type { RecordAction } from '@/components/actions/actions'
 import type { FormData } from '@/components/form/context'
 import Field from '@/components/form/fields/Field.vue'
 import type { RelationFetch } from '@/components/form/fields/many2one'
@@ -25,17 +26,23 @@ import { displayAccount, searchAccounts, type AccountRef } from '@/resources/acc
 import { displayContact, searchContacts, type ContactRef } from '@/resources/contacts'
 import type { CurrencyCode } from '@/resources/currencies'
 import {
+  confirmExpenses,
   createExpense,
   deleteExpense,
   fetchExpense,
   fetchExpenseDefaults,
   EXPENSE_FILE_ACCEPT,
   EXPENSE_MAX_UPLOAD_BYTES,
+  EXPENSE_TYPE_CHOICES,
   expensePaymentStatusLabel,
   expensePaymentStatusSeverity,
+  expenseStatusLabel,
+  expenseStatusSeverity,
+  resetExpenses,
   updateExpense,
   type ExpenseCreatePayload,
   type ExpenseDetail,
+  type ExpenseType,
   type ExpenseUpdatePayload,
 } from '@/resources/expenses'
 
@@ -52,8 +59,22 @@ import ExpensePaymentListView from './ExpensePaymentListView.vue'
  * the backend's errors on `file_content` (`fileError`). Picked on a create
  * only: the update schema has no file. Optional, unlike a document's.
  *
- * The number, the paid amounts and the status are the backend's: shown
- * read-only on an existing expense, named by no payload builder.
+ * The number, the total, the paid amounts and both statuses are the
+ * backend's: shown read-only on an existing expense, named by no payload
+ * builder. The total is the subtotal plus the tax, which are what is written.
+ *
+ * Nothing is `required`: a DRAFT may be incomplete, and the Confirm action is
+ * where the backend asks for a name, a date, a supplier, an account and a
+ * subtotal -- its refusal names the missing ones in the actions' banner.
+ * Confirm (on a draft) and Reset (on a done expense) are record actions: the
+ * endpoint answers 204, so `run` reads the expense again and hands it back,
+ * and the form re-seeds from it without a skeleton.
+ *
+ * Outside draft, the fields its movement copies are LOCKED by the backend
+ * (`ExpenseService.LOCKED_FIELDS`): `locked` makes them readonly here, read
+ * from the STORED status -- the draft holds none, and a reset re-seeds the
+ * record, which unlocks them. The type, the reference, the due date and the
+ * description stay editable.
  *
  * The CATEGORY is narrowed to the account PICKED IN THE DRAFT, through
  * `applicable_to` -- general, or that account's own: the backend refuses
@@ -101,13 +122,17 @@ function text(value: FieldValue): string | null {
   return typeof value === 'string' && value !== '' ? value : null
 }
 
-/** `required` keeps an empty amount from reaching here; 0 is the backend's to refuse. */
-function amount(value: FieldValue): number {
-  return toNumberOrNull(value) ?? 0
-}
-
 function currency(value: FieldValue): CurrencyCode | null {
   return text(value) as CurrencyCode | null
+}
+
+function expenseType(value: FieldValue): ExpenseType | null {
+  return text(value) as ExpenseType | null
+}
+
+/** The tax is never null on the backend: an emptied field means none. */
+function tax(value: FieldValue): number {
+  return toNumberOrNull(value) ?? 0
 }
 
 /**
@@ -146,11 +171,13 @@ const file = ref<File | null>(null)
 /** Built key by key, never by copying the draft. */
 function createPayload(values: FormData): ExpenseCreatePayload {
   return {
-    contact: text(values.contact) ?? '',
-    account: text(values.account) ?? '',
+    type: expenseType(values.type),
+    contact: text(values.contact),
+    account: text(values.account),
     category: text(values.category),
-    date: text(values.date) ?? '',
-    amount_total: amount(values.amount_total),
+    date: text(values.date),
+    amount_subtotal: toNumberOrNull(values.amount_subtotal),
+    amount_tax: tax(values.amount_tax),
     name: text(values.name),
     reference: text(values.reference),
     due_date: text(values.due_date),
@@ -162,11 +189,13 @@ function createPayload(values: FormData): ExpenseCreatePayload {
 /** Only the keys <Form> reports as edited reach the PATCH. */
 function updatePayload(changed: FormData): ExpenseUpdatePayload {
   const body: ExpenseUpdatePayload = {}
-  if ('contact' in changed) body.contact = text(changed.contact) ?? ''
-  if ('account' in changed) body.account = text(changed.account) ?? ''
+  if ('type' in changed) body.type = expenseType(changed.type)
+  if ('contact' in changed) body.contact = text(changed.contact)
+  if ('account' in changed) body.account = text(changed.account)
   if ('category' in changed) body.category = text(changed.category)
-  if ('date' in changed) body.date = text(changed.date) ?? ''
-  if ('amount_total' in changed) body.amount_total = amount(changed.amount_total)
+  if ('date' in changed) body.date = text(changed.date)
+  if ('amount_subtotal' in changed) body.amount_subtotal = toNumberOrNull(changed.amount_subtotal)
+  if ('amount_tax' in changed) body.amount_tax = tax(changed.amount_tax)
   if ('name' in changed) body.name = text(changed.name)
   if ('reference' in changed) body.reference = text(changed.reference)
   if ('due_date' in changed) body.due_date = text(changed.due_date)
@@ -183,6 +212,7 @@ const form = useResourceForm<ExpenseDetail>({
   // when the default-values request fails.
   defaults: {
     number: null,
+    type: 'invoice',
     name: null,
     reference: null,
     date: null,
@@ -190,6 +220,8 @@ const form = useResourceForm<ExpenseDetail>({
     contact: null,
     account: null,
     category: null,
+    amount_subtotal: null,
+    amount_tax: 0,
     amount_total: null,
     currency_code: 'EUR',
     description: null,
@@ -201,6 +233,7 @@ const form = useResourceForm<ExpenseDetail>({
   // The amounts arrive as decimal strings; FloatField binds a number.
   toForm: (expense) => ({
     number: expense.number,
+    type: expense.type,
     name: expense.name,
     reference: expense.reference,
     date: expense.date,
@@ -208,6 +241,8 @@ const form = useResourceForm<ExpenseDetail>({
     contact: expense.contact?.id ?? null,
     account: expense.account?.id ?? null,
     category: expense.category?.id ?? null,
+    amount_subtotal: toNumberOrNull(expense.amount_subtotal),
+    amount_tax: toNumberOrNull(expense.amount_tax),
     amount_total: toNumberOrNull(expense.amount_total),
     currency_code: expense.currency_code,
     description: expense.description,
@@ -267,6 +302,47 @@ async function refreshTotals(): Promise<void> {
  */
 const hasFile = computed(() => !isNew.value && Boolean(record.value?.file_content))
 
+/** A mutable copy: the selection widget's `choices` is not a readonly array. */
+const TYPE_CHOICES = [...EXPENSE_TYPE_CHOICES]
+
+/** The fields a done or cancelled expense refuses to change: see the header. */
+const locked = computed(() => record.value !== null && record.value.status !== 'draft')
+
+/**
+ * The status changes. Each answers 204: the expense is read again, and the
+ * record `run` resolves is what the form re-seeds from.
+ */
+const ACTIONS: RecordAction<ExpenseDetail>[] = [
+  {
+    key: 'confirm',
+    label: 'Confirm',
+    icon: 'pi pi-check',
+    severity: 'success',
+    permission: 'totem.expense.update',
+    condition: (expense) => expense.status === 'draft',
+    run: async ([expense]) => {
+      await confirmExpenses([expense.id])
+      return fetchExpense(expense.id)
+    },
+  },
+  {
+    key: 'reset',
+    label: 'Reset to draft',
+    icon: 'pi pi-undo',
+    severity: 'secondary',
+    permission: 'totem.expense.update',
+    condition: (expense) => expense.status === 'done',
+    confirm: {
+      header: 'Reset to draft?',
+      message: 'Its movement is deleted. Refused while it still has payments.',
+    },
+    run: async ([expense]) => {
+      await resetExpenses([expense.id])
+      return fetchExpense(expense.id)
+    },
+  },
+]
+
 /** The backend's refusal of the file, or the widget's own. */
 const fileError = computed(() => form.fieldErrors.value.file_content)
 
@@ -284,6 +360,7 @@ const title = computed(() => {
     :form="form"
     :title="title"
     :skeleton="6"
+    :actions="ACTIONS"
     delete-permission="totem.expense.delete"
     delete-header="Delete this expense?"
     :delete-message="`“${title}” will be deleted, with its file.`"
@@ -291,19 +368,32 @@ const title = computed(() => {
     @title="emit('title', $event)"
   >
     <template #default="{ draft, dirty }">
-      <div v-if="record?.payment_status" class="expense-form__status">
-        <Tag
-          :value="expensePaymentStatusLabel(record.payment_status)"
-          :severity="expensePaymentStatusSeverity(record.payment_status)"
-        />
+      <!-- The kind of expense on the left, where it stands on the right. The
+           type has no label: its buttons name themselves, and a label would
+           push it under the badges' line. -->
+      <div class="expense-form__head">
+        <Field name="type" widget="selection_toggle" :options="{ choices: TYPE_CHOICES }" />
+
+        <div v-if="record" class="expense-form__status">
+          <Tag
+            :value="expenseStatusLabel(record.status)"
+            :severity="expenseStatusSeverity(record.status)"
+          />
+          <Tag
+            v-if="record.payment_status"
+            :value="expensePaymentStatusLabel(record.payment_status)"
+            :severity="expensePaymentStatusSeverity(record.payment_status)"
+          />
+        </div>
       </div>
 
       <Field
         name="name"
         widget="string"
         label="Name"
+        :readonly="locked"
         :options="{ maxLength: 255, placeholder: 'Office rent, October' }"
-        help="Your own label for the expense."
+        help="Your own label for the expense. Required to confirm."
       />
 
       <FormColumns>
@@ -312,8 +402,8 @@ const title = computed(() => {
             name="contact"
             widget="many2one"
             label="Supplier"
-            required
-            help="The supplier who issued the invoice or receipt."
+            :readonly="locked"
+            help="The supplier who issued the invoice or receipt. Required to confirm."
             :options="{
               fetch: searchContacts,
               record: contact,
@@ -334,8 +424,8 @@ const title = computed(() => {
             name="account"
             widget="many2one"
             label="Account"
-            required
-            help="The account its payments are booked on."
+            :readonly="locked"
+            help="The account its payments are booked on. Required to confirm."
             :options="{
               fetch: searchAccounts,
               record: account,
@@ -349,7 +439,7 @@ const title = computed(() => {
             name="category"
             widget="many2one"
             label="Category"
-            :readonly="!draft.account"
+            :readonly="locked || !draft.account"
             :help="draft.account ? CATEGORY_HELP : 'Pick the account first.'"
             :options="{
               fetch: categoriesOf(draft.account),
@@ -367,24 +457,40 @@ const title = computed(() => {
             name="date"
             widget="date"
             label="Date"
-            required
-            help="The date on the invoice or receipt. Never in the future."
+            :readonly="locked"
+            help="The date on the invoice or receipt. Never in the future. Required to confirm."
           />
 
           <Field name="due_date" widget="date" label="Due date" />
         </FieldGroup>
 
         <FieldGroup>
-          <!-- Written in the record's currency, drawn as its symbol.
-               Positive: the backend refuses zero and below. -->
+          <!-- Written in the record's currency, drawn as its symbol. -->
           <Field
+            name="amount_subtotal"
+            widget="monetary"
+            label="Subtotal"
+            :readonly="locked"
+            :options="{ currencyField: 'currency_code' }"
+            help="Before tip and tax. Required to confirm."
+          />
+          <Field
+            name="amount_tax"
+            widget="monetary"
+            label="Tax"
+            :readonly="locked"
+            :options="{ currencyField: 'currency_code' }"
+          />
+          <!-- Derived by the backend: shown, never sent. -->
+          <Field
+            v-if="!isNew"
             name="amount_total"
             widget="monetary"
             label="Total amount"
-            required
+            readonly
             :options="{ currencyField: 'currency_code' }"
+            help="The subtotal plus the tax."
           />
-
         </FieldGroup>
 
         <!-- Computed by the backend from the done payments: shown, never sent. -->
@@ -453,9 +559,17 @@ const title = computed(() => {
 </template>
 
 <style scoped>
+.expense-form__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
 .expense-form__status {
   display: flex;
-  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 /* The panel's own padding sits flush with the fields above. */
