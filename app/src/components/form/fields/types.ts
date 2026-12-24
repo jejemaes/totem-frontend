@@ -31,6 +31,7 @@ export type Widget =
   | 'float'
   | 'monetary'
   | 'selection'
+  | 'selection_toggle'
   | 'date'
   | 'datetime'
   | 'color'

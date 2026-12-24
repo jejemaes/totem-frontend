@@ -93,6 +93,7 @@ const data = ref<FormData>({
   active: true,
   published: null,
   status: 'draft',
+  priority: 'normal',
   reference: 'REF-001',
   attachment: DEMO_PDF_URL,
   attachment_mimetype: 'application/pdf',
@@ -349,6 +350,12 @@ const DEFINITION = `<Form :data="data" @save="onSave">
            { value: 'draft', label: 'Draft' },
            { value: 'done',  label: 'Done' },
          ] }" />
+  <Field name="priority"    widget="selection_toggle" label="Priority"
+         :options="{ choices: [
+           { value: 'low',    label: 'Low' },
+           { value: 'normal', label: 'Normal' },
+           { value: 'high',   label: 'High' },
+         ] }" />
   <Field name="reference"   widget="string"    label="Reference" readonly />
   <Field name="attachment"  widget="file_viewer" label="Attachment"
          :options="{ mimetypeField: 'attachment_mimetype' }" />
@@ -455,6 +462,14 @@ const DEFINITION = `<Form :data="data" @save="onSave">
                      { value: 'draft', label: 'Draft' },
                      { value: 'done', label: 'Done' },
                    ] }" />
+
+            <Field name="priority" widget="selection_toggle" label="Priority"
+                   :options="{ choices: [
+                     { value: 'low', label: 'Low' },
+                     { value: 'normal', label: 'Normal' },
+                     { value: 'high', label: 'High' },
+                   ] }"
+                   help="The same choices as a selection, as buttons: no Unset." />
 
             <Field name="reference" widget="string" label="Reference" readonly
                    help="Locked, but still present in the payload." />
