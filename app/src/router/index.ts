@@ -35,6 +35,7 @@ import FormDemoPage from '@/pages/FormDemoPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
 import PublicPage from '@/pages/PublicPage.vue'
+import ConfigurationPage from '@/pages/settings/ConfigurationPage.vue'
 import PaymentMethodPage from '@/pages/settings/PaymentMethodPage.vue'
 import PaymentMethodsPage from '@/pages/settings/PaymentMethodsPage.vue'
 import ProfilePage from '@/pages/settings/ProfilePage.vue'
@@ -467,6 +468,15 @@ export const router = createRouter({
             title: 'Edit payment method',
             permissions: ['totem.paymentmethod.read', 'totem.paymentmethod.update'],
           },
+        },
+        // A singleton with no id, like the website configuration: ONE route.
+        // `totem.configuration.read` alone -- without the update scope the form
+        // degrades to read-only, so the menu entry carries the same gate.
+        {
+          path: 'settings/configuration',
+          name: 'settings-configuration',
+          component: ConfigurationPage,
+          meta: { title: 'Configuration', permissions: ['totem.configuration.read'] },
         },
       ],
     },

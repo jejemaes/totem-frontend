@@ -130,6 +130,12 @@ export const menu: MenuSection[] = [
         to: '/settings/payment-methods',
         permission: 'totem.paymentmethod.read',
       },
+      {
+        label: 'Configuration',
+        icon: 'pi pi-sliders-h',
+        to: '/settings/configuration',
+        permission: 'totem.configuration.read',
+      },
     ],
   },
 ]
