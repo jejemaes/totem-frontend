@@ -8,6 +8,8 @@
  * `id: () => null` and an unreachable `update`, inside <FormView
  * mode="dialog"> -- as ProfilePasswordView. That is what brings the banners,
  * the 422 routing and the server's default values (`fetchDefaults`) for free.
+ * The request itself is the `send` of the UploadButton framing it: the button
+ * owns the send and what follows it, this view the fields.
  *
  * The FILES are not fields (a `File` is not a FieldValue): they come in as a
  * prop, are copied here so one can be dropped from the batch, and the
@@ -25,7 +27,6 @@ import { useResourceForm } from '@/composables/useResourceForm'
 import { displayContact, searchContacts, type ContactRef } from '@/resources/contacts'
 import {
   fetchDocumentDefaults,
-  uploadDocuments,
   type DocumentDetail,
   type DocumentUploadPayload,
 } from '@/resources/documents'
@@ -35,6 +36,8 @@ import { displayUser, searchUsers, type UserRef } from '@/resources/users'
 const props = defineProps<{
   /** The picked files, already checked against the count and size limits. */
   files: readonly File[]
+  /** UploadButton's slot `send`: the request, rejecting with its error. */
+  send: (files: File[], values: DocumentUploadPayload) => Promise<DocumentDetail[]>
 }>()
 
 const emit = defineEmits<{
@@ -103,7 +106,7 @@ const form = useResourceForm<UploadRecord>({
     contact.value = record?.contact ?? null
     tags.value = record?.tags ?? []
   },
-  create: async (values) => ({ documents: await uploadDocuments(payload(values), batch.value) }),
+  create: async (values) => ({ documents: await props.send(batch.value, payload(values)) }),
   // Unreachable: the id is always null.
   update: () => Promise.reject(new Error('An upload has no record to update.')),
   saveErrorMessage: 'The files could not be uploaded.',

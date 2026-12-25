@@ -7,6 +7,7 @@ import {
   expenseStatusLabel,
   expenseStatusSeverity,
   expenseTypeLabel,
+  expenseUploadFormData,
 } from './expenses'
 
 const COMPLETE = {
@@ -93,5 +94,24 @@ describe('expenseTypeLabel', () => {
     expect(expenseTypeLabel('receipt')).toBe('Receipt')
     expect(expenseTypeLabel('credit_note')).toBe('credit_note')
     expect(expenseTypeLabel(null)).toBe('')
+  })
+})
+
+describe('expenseUploadFormData', () => {
+  it('sends one `files` part per file, in order', () => {
+    const a = new Blob(['a'])
+    const b = new Blob(['b'])
+    const body = expenseUploadFormData({}, [a, b])
+    expect([...body.keys()]).toEqual(['files', 'files'])
+  })
+
+  it('shares the type, the account and the category, leaving a null out', () => {
+    const body = expenseUploadFormData(
+      { type: 'receipt', account: 'acc', category: null },
+      [new Blob(['a'])],
+    )
+    expect(body.get('type')).toBe('receipt')
+    expect(body.get('account')).toBe('acc')
+    expect(body.has('category')).toBe(false)
   })
 })

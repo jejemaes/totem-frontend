@@ -33,14 +33,17 @@ import { accountDisplayNames, displayAccount, searchAccounts } from '@/resources
 import { contactDisplayNames, displayContact, searchContacts } from '@/resources/contacts'
 import {
   deleteExpense,
+  displayExpense,
   EXPENSE_PAYMENT_STATUS_CHOICES,
   EXPENSE_SORTABLE,
   expensePaymentStatusLabel,
   expensePaymentStatusSeverity,
   expenseStatusLabel,
   expenseStatusSeverity,
+  expenseDisplayNames,
   expenseTypeLabel,
   listExpenses,
+  searchExpenses,
   type ExpenseFilters,
   type ExpenseRow,
 } from '@/resources/expenses'
@@ -79,6 +82,18 @@ const FILTER_FIELDS: FilterFields = {
     type: 'string',
     label: 'Search',
     help_text: 'Matches the number, the name or the supplier reference.',
+  },
+  // What an upload's toast links to (`?id=a,b`): the expenses it created.
+  id: {
+    type: 'many2one',
+    widget: 'many2many_tags',
+    label: 'Expenses',
+    help_text: 'Keep these expenses only.',
+    options: {
+      fetch: searchExpenses,
+      resolve: expenseDisplayNames,
+      relationDisplay: displayExpense,
+    },
   },
   contact: {
     type: 'many2one',
