@@ -37,6 +37,7 @@ app/                  # the Vue project -- package.json lives HERE, not at the r
                   permissions.ts
     components/   ColorDot.vue, ColorTag.vue, colors.ts, ViewSwitcher.vue + viewSwitcher.ts
       file/       FileViewer.vue (image / PDF / icon by mimetype), PdfViewer.vue (lazy, PDF.js)
+      upload/     UploadButton.vue (pick, limits, optional #form Dialog, send via an `upload` callback)
       actions/    actions.ts (RecordAction: card menus, form buttons, list bulk actions)
       card/       CardView.vue, Field.vue, CardRecord.vue, context.ts, cardView.ts, fields/
       chart/      ChartView.vue, Field.vue, context.ts, prefs.ts, series.ts, fields/
@@ -796,6 +797,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | `UserRolesSelectionWidget.vue` | `userRolesSelection.ts` |
 | `ContactCompanyLookupName.vue` | `contactCompanyLookup.ts` |
 | `MultiRecordFilters.vue`       | `filters/filters.ts`    |
+| `UploadButton.vue`             | `upload/upload.ts`      |
 | `ColorTag.vue`                 | `colors.ts`             |
 | `FileViewer.vue`               | `file/fileViewer.ts`    |
 | `PdfViewer.vue`                | `file/pdfViewer.ts`     |

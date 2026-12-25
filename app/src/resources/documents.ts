@@ -18,7 +18,7 @@
  */
 
 import { apiDelete, apiFetch, fetchDefaultValues, patchJson } from '@/api/client'
-import { fetchList, type ListQuery, type Page } from '@/api/list'
+import { fetchAllPages, fetchDisplayNames, fetchList, type ListQuery, type Page } from '@/api/list'
 
 import type { ContactRef } from './contacts'
 import { withCategoryColor, type DocumentTagRef } from './documentTags'
@@ -112,6 +112,8 @@ export const DOCUMENT_SORTABLE = [
 export type DocumentFilters = {
   /** Matches the name, case-insensitive. */
   search?: string | null
+  /** Document ids: those only -- what an upload created. */
+  id?: string | string[] | null
   /** Tag ids: the documents carrying ANY of them. A `MultiValue`. */
   tag?: string | string[] | null
   /** Category ids: the documents carrying a tag of any of them. */
@@ -203,6 +205,27 @@ export async function createDocument(
     body: documentFormData(payload, file),
   })
   return normaliseTags(document)
+}
+
+/** A document as a relation: what a dropdown or a chip needs. */
+export type DocumentRef = {
+  id: string
+  name: string
+}
+
+export const DOCUMENT_RELATION_FIELDS = ['id', 'name'] as const satisfies readonly (keyof DocumentRef)[]
+
+/** The loader of a document dropdown: `RelationFetch` shaped. `search` matches the name. */
+export function searchDocuments(
+  search: string | null,
+  signal?: AbortSignal,
+): Promise<DocumentRef[]> {
+  return fetchAllPages<DocumentRef>(PATH, DOCUMENT_RELATION_FIELDS, { filters: { search } }, signal)
+}
+
+/** The labels of a few known documents: `RelationResolve` shaped, for a filter. */
+export function documentDisplayNames(ids: string[], signal?: AbortSignal): Promise<DocumentRef[]> {
+  return fetchDisplayNames<DocumentRef>(PATH, ids, signal)
 }
 
 /** What every document of one `/upload/` batch shares. */

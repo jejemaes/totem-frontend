@@ -3,10 +3,12 @@ import Button from 'primevue/button'
 import ConfirmDialog from 'primevue/confirmdialog'
 import Menu from 'primevue/menu'
 import type { MenuItem as PrimeMenuItem } from 'primevue/menuitem'
+import Toast from 'primevue/toast'
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/auth/authStore'
+import { isToastLink } from '@/components/toastLink'
 import TotemMark from '@/components/TotemMark.vue'
 import { useTheme } from '@/composables/useTheme'
 
@@ -94,5 +96,36 @@ const userMenuItems: PrimeMenuItem[] = [
     <!-- Mounted once for every authenticated screen: useConfirm() only queues a
          request, and it needs exactly one dialog to render it. -->
     <ConfirmDialog />
+
+    <!-- Mounted once, for the same reason: useToast() only queues. Its message
+         slot adds the link a toast may carry (components/toastLink.ts); the
+         slot replaces PrimeVue's icon and text, hence both redrawn here. -->
+    <Toast position="bottom-right">
+      <template #message="{ message }">
+        <i
+          :class="['p-toast-message-icon', 'pi', message.severity === 'error'
+            ? 'pi-times-circle'
+            : 'pi-check']"
+          aria-hidden="true"
+        />
+        <div class="p-toast-message-text">
+          <span class="p-toast-summary">{{ message.summary }}</span>
+          <div v-if="message.detail" class="p-toast-detail">{{ message.detail }}</div>
+          <RouterLink v-if="isToastLink(message.data)" :to="message.data.to" class="toast__link">
+            {{ message.data.label }}
+          </RouterLink>
+        </div>
+      </template>
+    </Toast>
   </div>
 </template>
+
+<style scoped>
+.toast__link {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+}
+</style>

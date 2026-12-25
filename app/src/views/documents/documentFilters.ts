@@ -9,7 +9,11 @@
 
 import type { FilterFields } from '@/components/filters/filters'
 import { contactDisplayNames, displayContact, searchContacts } from '@/resources/contacts'
-import { DOCUMENT_TYPE_CHOICES } from '@/resources/documents'
+import {
+  DOCUMENT_TYPE_CHOICES,
+  documentDisplayNames,
+  searchDocuments,
+} from '@/resources/documents'
 import {
   documentTagCategoryDisplayNames,
   searchDocumentTagCategories,
@@ -25,6 +29,14 @@ export const DOCUMENT_FILTER_FIELDS: FilterFields = {
     type: 'string',
     label: 'Search',
     help_text: 'Matches the name.',
+  },
+  // What an upload's toast links to (`?id=a,b`): the documents it created.
+  id: {
+    type: 'many2one',
+    widget: 'many2many_tags',
+    label: 'Documents',
+    help_text: 'Keep these documents only.',
+    options: { fetch: searchDocuments, resolve: documentDisplayNames },
   },
   tag: {
     type: 'many2one',

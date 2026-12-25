@@ -53,6 +53,9 @@ function detailPath(id: string): string {
  */
 export const EXPENSE_MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
+/** The backend's `ExpenseService.OCR_MAX_FILES`: files per `/upload/` request. */
+export const EXPENSE_MAX_UPLOAD_COUNT = 20
+
 /** What the backend accepts as the file: a PDF or an image. A picker hint only. */
 export const EXPENSE_FILE_ACCEPT = 'application/pdf,image/*'
 
@@ -207,6 +210,8 @@ export const EXPENSE_SORTABLE = [
 export type ExpenseFilters = {
   /** Matches the number, the name or the reference, case-insensitive. */
   search?: string | null
+  /** Expense ids: those only -- what an upload created. */
+  id?: string | string[] | null
   contact?: string | string[] | null
   account?: string | string[] | null
   /** `null` among the items keeps the expenses without a category. */
@@ -317,6 +322,52 @@ export function createExpense(
   file: Blob | null,
 ): Promise<ExpenseDetail> {
   return apiFetch<ExpenseDetail>(PATH, { method: 'POST', body: expenseFormData(payload, file) })
+}
+
+/**
+ * What every expense of one `/upload/` batch starts with, completing what the
+ * OCR reads on each file: the backend's `ExpenseUploadFormSchema`.
+ */
+export interface ExpenseUploadPayload {
+  type?: ExpenseType | null
+  /** An account id. */
+  account?: string | null
+  /** A category id: general, or owned by `account`. */
+  category?: string | null
+}
+
+/**
+ * The multipart body of an upload: one `files` part per file, and the shared
+ * values spelled as in expenseFormData -- a `null` left out.
+ */
+export function expenseUploadFormData(
+  payload: ExpenseUploadPayload,
+  files: readonly Blob[],
+): FormData {
+  const body = new FormData()
+  for (const key of ['type', 'account', 'category'] as const) {
+    const value = payload[key]
+    if (value !== null && value !== undefined) body.append(key, value)
+  }
+  for (const file of files) body.append('files', file)
+  return body
+}
+
+/**
+ * `POST /accounting/expenses/upload/`: one DRAFT expense per file, read by the
+ * OCR provider, ALL OR NOTHING -- a supplier it reads and the contacts lack is
+ * created with them. A refused file lands under `files` in ApiError.fields;
+ * 503 when no OCR provider is set up, 502 when it failed on a file -- both with
+ * a readable `detail`. Answers the expenses in the order of `files`.
+ */
+export function uploadExpenses(
+  payload: ExpenseUploadPayload,
+  files: readonly Blob[],
+): Promise<ExpenseDetail[]> {
+  return apiFetch<ExpenseDetail[]>(`${PATH}upload/`, {
+    method: 'POST',
+    body: expenseUploadFormData(payload, files),
+  })
 }
 
 /** A PATCH body, and only the edited keys: see the PATCH asymmetry in users.ts. */
