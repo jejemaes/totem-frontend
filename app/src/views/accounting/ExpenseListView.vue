@@ -4,12 +4,14 @@
  * route: the routed page decides what opening a row means. See
  * ContactTagListView for the contract in full.
  *
- * Every serialised field but the file and the description has a column, the
- * secondary ones OFF by default -- the cog ticks them. The total is the one
- * amount shown: the subtotal and the tax it sums are in the cog.
+ * Every serialised field but the file and the description has a column. Eight
+ * are shown by default, declared first so they read in that order: number,
+ * name, status, date, supplier, total, due amount, payment status. The others
+ * are OFF -- the cog ticks them. A column order a user already saved wins over
+ * the declaration order (see columns.ts).
  *
- * Two statuses, two columns: the expense's own (draft, done, cancelled) and
- * its payment status, headed "Payment" so the two never read alike.
+ * The number is fetched even when its column is unticked (`extra-fields`):
+ * the delete confirmation quotes it.
  */
 import Button from 'primevue/button'
 import Message from 'primevue/message'
@@ -36,6 +38,8 @@ import {
   displayExpense,
   EXPENSE_PAYMENT_STATUS_CHOICES,
   EXPENSE_SORTABLE,
+  EXPENSE_STATUS_CHOICES,
+  EXPENSE_TYPE_CHOICES,
   expensePaymentStatusLabel,
   expensePaymentStatusSeverity,
   expenseStatusLabel,
@@ -131,6 +135,20 @@ const FILTER_FIELDS: FilterFields = {
       resolve: accountCategoryDisplayNames,
       permission: 'totem.accountcategory.read',
     },
+  },
+  status: {
+    type: 'selection',
+    widget: 'many2many_tags',
+    label: 'Status',
+    help_text: 'Keep the expenses in these statuses.',
+    options: { choices: [...EXPENSE_STATUS_CHOICES] },
+  },
+  type: {
+    type: 'selection',
+    widget: 'many2many_tags',
+    label: 'Type',
+    help_text: 'Keep the expenses of these types.',
+    options: { choices: [...EXPENSE_TYPE_CHOICES] },
   },
   payment_status: {
     type: 'selection',
@@ -229,11 +247,16 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       </div>
     </template>
 
+    <!-- The default columns first, in their reading order: number, name,
+         status, date, supplier, total, due amount, payment status. Every other column
+         follows, OFF by default -- the cog ticks them. -->
     <Field name="number" label="Number" sortable :width="14">
       <template #default="{ value }">
         <span class="expense-cell__number">{{ value }}</span>
       </template>
     </Field>
+
+    <Field name="name" label="Name" />
 
     <Field name="status" label="Status" :width="10">
       <template #default="{ value }">
@@ -245,24 +268,58 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       </template>
     </Field>
 
-    <Field name="type" label="Type" :width="10">
-      <template #default="{ value }">{{ expenseTypeLabel(value) }}</template>
-    </Field>
-
-    <Field name="name" label="Name" />
-
-    <Field name="reference" label="Reference" :width="12" />
-
     <!-- Newest first, the backend's own default. -->
     <Field name="date" widget="date" label="Date" sortable :width="10" />
-
-    <Field name="due_date" widget="date" label="Due" sortable :width="10" />
 
     <Field
       name="contact"
       widget="many2one"
       label="Supplier"
       :options="{ relationDisplay: displayContact }"
+    />
+
+    <!-- A monetary column asks for `currency_code` itself, ticked or not. -->
+    <Field
+      name="amount_total"
+      widget="monetary"
+      label="Total"
+      sortable
+      :width="12"
+      :options="MONETARY"
+    />
+
+    <Field
+      name="amount_residual"
+      widget="monetary"
+      label="Due amount"
+      sortable
+      :width="12"
+      :options="MONETARY"
+    />
+
+    <Field name="payment_status" label="Payment status" :width="12">
+      <template #default="{ value }">
+        <Tag
+          v-if="value"
+          :value="expensePaymentStatusLabel(value)"
+          :severity="expensePaymentStatusSeverity(value)"
+        />
+      </template>
+    </Field>
+
+    <Field name="type" label="Type" :width="10" :default-display="false">
+      <template #default="{ value }">{{ expenseTypeLabel(value) }}</template>
+    </Field>
+
+    <Field name="reference" label="Reference" :width="12" :default-display="false" />
+
+    <Field
+      name="due_date"
+      widget="date"
+      label="Due date"
+      sortable
+      :width="10"
+      :default-display="false"
     />
 
     <Field
@@ -282,7 +339,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       :default-display="false"
     />
 
-    <!-- A monetary column asks for `currency_code` itself, ticked or not. -->
     <Field
       name="amount_subtotal"
       widget="monetary"
@@ -304,15 +360,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     />
 
     <Field
-      name="amount_total"
-      widget="monetary"
-      label="Total"
-      sortable
-      :width="12"
-      :options="MONETARY"
-    />
-
-    <Field
       name="amount_paid"
       widget="monetary"
       label="Paid"
@@ -322,26 +369,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       :options="MONETARY"
     />
 
-    <Field
-      name="amount_residual"
-      widget="monetary"
-      label="Due amount"
-      sortable
-      :width="12"
-      :options="MONETARY"
-    />
-
     <Field name="currency_code" label="Currency" :width="8" :default-display="false" />
-
-    <Field name="payment_status" label="Payment" :width="12">
-      <template #default="{ value }">
-        <Tag
-          v-if="value"
-          :value="expensePaymentStatusLabel(value)"
-          :severity="expensePaymentStatusSeverity(value)"
-        />
-      </template>
-    </Field>
 
     <Field
       name="create_date"
