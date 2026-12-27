@@ -11,6 +11,7 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
+import EmptyState from '@/components/EmptyState.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
@@ -73,11 +74,10 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-users" />
+      <EmptyState icon="pi pi-users">
         <p v-if="filters.search">Aucun utilisateur ne correspond à « {{ filters.search }} ».</p>
         <p v-else>Aucun utilisateur.</p>
-      </div>
+      </EmptyState>
     </template>
 
     <Field name="login" label="Utilisateur" sortable :fields="['login', 'first_name', 'last_name']">
@@ -149,24 +149,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 .user-cell__name {
   font-size: 0.85rem;
   color: var(--app-muted);
-}
-
-.table-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 2.5rem 1rem;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 2rem;
-  opacity: 0.5;
-}
-
-.table-empty p {
-  margin: 0;
 }
 
 .link {

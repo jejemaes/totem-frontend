@@ -18,6 +18,7 @@ import Button from 'primevue/button'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
+import EmptyState from '@/components/EmptyState.vue'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
@@ -93,22 +94,18 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-receipt" />
-        <p v-if="filters.search">No expense matches “{{ filters.search }}”.</p>
-        <p v-else-if="activeFilters.length">No expense matches these filters.</p>
-        <p v-else>No expense yet.</p>
-      </div>
+      <EmptyState
+        icon="pi pi-receipt"
+        noun="expense"
+        :search="filters.search"
+        :filtered="activeFilters.length > 0"
+      />
     </template>
 
     <!-- The default columns first, in their reading order: number, name,
          status, date, supplier, total, due amount, payment status. Every other column
          follows, OFF by default -- the cog ticks them. -->
-    <Field name="number" label="Number" sortable :width="14">
-      <template #default="{ value }">
-        <span class="expense-cell__number">{{ value }}</span>
-      </template>
-    </Field>
+    <Field name="number" label="Number" sortable :width="14" :options="{ styling: 'code' }" />
 
     <Field name="name" label="Name" />
 
@@ -252,22 +249,3 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
   </ListView>
 </template>
 
-<style scoped>
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
-}
-
-/* A number is an identifier, read character by character. */
-.expense-cell__number {
-  font-family: ui-monospace, monospace;
-  font-size: 0.85rem;
-}
-</style>

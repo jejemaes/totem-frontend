@@ -10,12 +10,12 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
+import EmptyState from '@/components/EmptyState.vue'
 import Field from '@/components/list/Field.vue'
-import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
-import { displayAccount, formatAmount } from '@/resources/accounts'
-import type { BudgetFilters, BudgetRow } from '@/resources/budgets'
+import { displayAccount } from '@/resources/accounts'
+import type { BudgetFilters } from '@/resources/budgets'
 import { displayUser } from '@/resources/users'
 
 import { BUDGET_SOURCE } from './budgetSource'
@@ -47,11 +47,6 @@ const { filters, activeFilters } = useRecordFilters<BudgetFilters>(
   { syncUrl: props.syncUrl, searchKey: BUDGET_SOURCE.searchKey },
 )
 
-/** A <Field> slot is handed a generic row: the helpers below want a budget. */
-function budget(row: ListRow): BudgetRow {
-  return row as BudgetRow
-}
-
 /*
  * Declared once, outside the template: an object literal naming a binding is
  * rebuilt on every render, and each new one is new props for its <Field> --
@@ -76,12 +71,12 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-chart-pie" />
-        <p v-if="filters.name">No budget matches “{{ filters.name }}”.</p>
-        <p v-else-if="activeFilters.length">No budget matches these filters.</p>
-        <p v-else>No budget yet.</p>
-      </div>
+      <EmptyState
+        icon="pi pi-chart-pie"
+        noun="budget"
+        :search="filters.name"
+        :filtered="activeFilters.length > 0"
+      />
     </template>
 
     <Field name="name" label="Name" sortable />
@@ -92,17 +87,9 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     <Field name="user" widget="many2one" label="User" :options="USER"
            :width="12" />
 
-    <Field name="total_planned_amount" label="Planned" sortable align="end" :width="12">
-      <template #default="{ row }">
-        <div class="amount">{{ formatAmount(budget(row).total_planned_amount) }}</div>
-      </template>
-    </Field>
+    <Field name="total_planned_amount" widget="monetary" label="Planned" sortable :width="12" />
 
-    <Field name="total_practical_amount" label="Actual" sortable align="end" :width="12">
-      <template #default="{ row }">
-        <div class="amount">{{ formatAmount(budget(row).total_practical_amount) }}</div>
-      </template>
-    </Field>
+    <Field name="total_practical_amount" widget="monetary" label="Actual" sortable :width="12" />
 
     <Field name="active" label="Active" sortable :width="10">
       <template #default="{ value }">
@@ -133,22 +120,3 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
   </ListView>
 </template>
 
-<style scoped>
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
-}
-
-/* Right-aligned with tabular digits: a money column is scanned by magnitude. */
-.amount {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-</style>

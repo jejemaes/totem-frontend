@@ -248,7 +248,8 @@ const DEMO_SOURCE = defineRecordSource<DemoRow, DemoFilters>({
               <strong>{{ row.name }}</strong>
             </template>
           </Field>
-          <Field name="code" label="Code" sortable help="Not in the search: filter on the name." />
+          <Field name="code" label="Code" sortable help="Not in the search: filter on the name."
+                 :options="{ styling: 'code' }" />
           <Field name="active" widget="boolean" label="Active" />
           <Field name="quantity" widget="integer" label="Qty" sortable />
           <Field name="amount" widget="float" label="Amount" sortable

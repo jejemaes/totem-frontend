@@ -11,6 +11,7 @@ import Button from 'primevue/button'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
+import EmptyState from '@/components/EmptyState.vue'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
@@ -67,11 +68,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-sitemap" />
-        <p v-if="filters.search">No menu item matches “{{ filters.search }}”.</p>
-        <p v-else>No menu item yet.</p>
-      </div>
+      <EmptyState icon="pi pi-sitemap" noun="menu item" :search="filters.search" />
     </template>
 
     <Field name="name" label="Name" sortable />
@@ -81,12 +78,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
          `name`: without `displayPage` the cell would show its id. -->
     <Field name="page" widget="many2one" label="Page" :options="PAGE" />
 
-    <Field name="link" label="Link">
-      <template #default="{ value }">
-        <span v-if="value" class="menu-cell__link">{{ value }}</span>
-        <span v-else class="muted">—</span>
-      </template>
-    </Field>
+    <Field name="link" label="Link" :options="{ styling: 'code' }" />
 
     <Field name="sequence" widget="integer" label="Sequence" sortable :width="10" />
 
@@ -106,24 +98,3 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
   </ListView>
 </template>
 
-<style scoped>
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
-}
-
-/* A URL is not prose: it must be readable character by character, and it must
-   not stretch the column. */
-.menu-cell__link {
-  font-family: ui-monospace, monospace;
-  font-size: 0.85rem;
-  word-break: break-all;
-}
-</style>

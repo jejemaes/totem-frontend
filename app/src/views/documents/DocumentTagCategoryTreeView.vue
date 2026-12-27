@@ -26,6 +26,7 @@ import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue'
 import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
 import ColorTag from '@/components/ColorTag.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import DeleteButton from '@/components/list/DeleteButton.vue'
 import {
   deleteDocumentTagCategory,
@@ -166,10 +167,7 @@ defineExpose({ reload })
       </template>
 
       <template #empty>
-        <div class="tag-tree__empty">
-          <i class="pi pi-tags" />
-          <p>No tag category yet.</p>
-        </div>
+        <EmptyState icon="pi pi-tags" noun="tag category" />
       </template>
 
       <Column field="name" header="Category" expander>
@@ -243,21 +241,5 @@ defineExpose({ reload })
 .tag-tree__tags {
   flex: 1;
   min-width: 0;
-}
-
-.tag-tree__empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.tag-tree__empty i {
-  font-size: 1.5rem;
-}
-
-.tag-tree__empty p {
-  margin: 0;
 }
 </style>

@@ -5,13 +5,16 @@
  * The currency is NOT part of the value -- that stays a plain number, a
  * FieldValue like FloatField's -- but a sibling field named by
  * `options.currencyField`, read through `values`: picking another currency in
- * the same form moves the symbol at once. Symbols and placement come from
+ * the same form moves the symbol at once. Without one, the deployment's
+ * default currency (GET /system/, read from the session's store). Symbols and placement come from
  * `@/resources/currencies`, so the field reads like the list cell beside it.
  */
+import { storeToRefs } from 'pinia'
 import InputNumber from 'primevue/inputnumber'
 import { computed, useId } from 'vue'
 
-import { currencyAffixes, currencyOf } from '@/resources/currencies'
+import { useSystemStore } from '@/auth/systemStore'
+import { currencyAffixes, currencyOf, monetaryCurrency } from '@/resources/currencies'
 
 import FieldWrapper from './FieldWrapper.vue'
 import type { FieldValue, WidgetProps } from './types'
@@ -22,10 +25,11 @@ const emit = defineEmits<{ 'update:modelValue': [value: FieldValue] }>()
 
 const inputId = useId()
 
-const code = computed(() => {
-  const key = props.options?.currencyField
-  return key ? props.values?.[key] : undefined
-})
+const { defaultCurrency } = storeToRefs(useSystemStore())
+
+const code = computed(() =>
+  monetaryCurrency(props.options?.currencyField, props.values, defaultCurrency.value),
+)
 const affixes = computed(() => currencyAffixes(code.value))
 const decimals = computed(() => currencyOf(code.value)?.decimals ?? 2)
 

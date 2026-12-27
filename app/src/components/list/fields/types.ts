@@ -14,9 +14,9 @@
  * a field.
  */
 
-import type { BadgeSeverity, FieldOptions } from '@/components/form/fields/types'
+import type { BadgeSeverity, CellStyling, FieldOptions } from '@/components/form/fields/types'
 
-export type { BadgeSeverity, FieldOptions }
+export type { BadgeSeverity, CellStyling, FieldOptions }
 
 /** The widget names accepted by a list `<Field widget="...">`. */
 export type ListWidget =

@@ -80,6 +80,13 @@ export type ChoiceInput = string | number | SelectionChoice
 export type BadgeSeverity = 'secondary' | 'info' | 'success' | 'warn' | 'danger' | 'contrast'
 
 /**
+ * How a list cell sets its text: `code` for an identifier read character by
+ * character (a code, a number, an IBAN, a URL), `sentinel` for a word standing
+ * in for a value (muted italic). `normal` is the default.
+ */
+export type CellStyling = 'normal' | 'code' | 'sentinel'
+
+/**
  * Free-form configuration, interpreted by each widget. The keys below are the
  * ones the widgets read; anything else is carried and ignored -- which is
  * what makes this an extension point rather than a fixed schema.
@@ -93,7 +100,14 @@ export interface FieldOptions {
    * drawn `secondary`, the neutral one. The label still comes from `choices`.
    */
   badges?: Readonly<Record<string, BadgeSeverity>>
+  /**
+   * The input's hint on a form. On a list column, what an EMPTY cell says in
+   * place of the dash, drawn as a `sentinel` -- `General` for a category with
+   * no account, where a dash would read as a missing value.
+   */
   placeholder?: string
+  /** Any list column, its own slot included: see CellStyling. `normal` when absent. */
+  styling?: CellStyling
   /** TextField: textarea height. */
   rows?: number
   /** CharField */
@@ -126,11 +140,18 @@ export interface FieldOptions {
    * MonetaryField, and the list's `monetary` cell: the key holding the ISO
    * code of the amount's currency (`'currency_code'`) -- a sibling field of the
    * form, read through `values`, or a key of the row. Its symbol is drawn on
-   * the currency's side; absent, or naming an unknown code, the amount is a
+   * the currency's side. Absent, the deployment's `default_currency` (GET
+   * /system/) is used; naming an empty key or an unknown code, the amount is a
    * bare 2-decimal number. A KEY rather than a code: on a list every row may be
    * in another currency, and on a form the currency is edited beside it.
    */
   currencyField?: string
+  /**
+   * The list's `monetary` cell: a negative amount drawn red, a positive one in
+   * the primary colour -- a debit and a credit, the accounting convention. OFF
+   * by default: a total or a planned amount has no side.
+   */
+  colorSign?: boolean
   /**
    * FileViewerField: the key holding the file's mimetype (`'file_mimetype'`),
    * a sibling field read through `values`, as `currencyField` is. It decides

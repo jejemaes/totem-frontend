@@ -15,16 +15,11 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
+import EmptyState from '@/components/EmptyState.vue'
 import Field from '@/components/list/Field.vue'
-import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
-import {
-  amountDirection,
-  formatAmount,
-  type AccountFilters,
-  type AccountRow,
-} from '@/resources/accounts'
+import type { AccountFilters } from '@/resources/accounts'
 
 import { ACCOUNT_SOURCE } from './accountSource'
 
@@ -56,11 +51,6 @@ const { filters } = useRecordFilters<AccountFilters>(
   { syncUrl: props.syncUrl },
 )
 
-/** A <Field> slot is handed a generic row: the helpers below want an account. */
-function account(row: ListRow): AccountRow {
-  return row as AccountRow
-}
-
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
@@ -77,29 +67,22 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-book" />
-        <p v-if="filters.search">No account matches “{{ filters.search }}”.</p>
-        <p v-else>No account yet.</p>
-      </div>
+      <EmptyState icon="pi pi-book" noun="account" :search="filters.search" />
     </template>
 
     <!-- The backend's own default ordering: a chart of accounts reads by code. -->
-    <Field name="code" label="Code" sortable :width="15">
-      <template #default="{ value }">
-        <span class="account-cell__code">{{ value }}</span>
-      </template>
-    </Field>
+    <Field name="code" label="Code" sortable :width="15" :options="{ styling: 'code' }" />
 
     <Field name="name" label="Name" sortable />
 
-    <Field name="balance" label="Balance" sortable align="end" :width="15">
-      <template #default="{ row }">
-        <div class="amount" :class="`amount--${amountDirection(account(row).balance)}`">
-          {{ formatAmount(account(row).balance) }}
-        </div>
-      </template>
-    </Field>
+    <Field
+      name="balance"
+      widget="monetary"
+      label="Balance"
+      sortable
+      :width="15"
+      :options="{ colorSign: true }"
+    />
 
     <Field name="active" label="Active" sortable :width="10">
       <template #default="{ value }">
@@ -131,32 +114,3 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
   </ListView>
 </template>
 
-<style scoped>
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
-}
-
-/* A code is an identifier, read character by character. */
-.account-cell__code {
-  font-family: ui-monospace, monospace;
-  font-size: 0.85rem;
-}
-
-/* Right-aligned with tabular digits: a money column is scanned by magnitude. */
-.amount {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.amount--debit {
-  color: var(--p-red-500);
-}
-</style>

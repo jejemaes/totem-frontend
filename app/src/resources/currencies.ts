@@ -49,6 +49,21 @@ export function currencyOf(code: unknown): Currency | null {
 }
 
 /**
+ * The currency of a `monetary` widget: the sibling key named by
+ * `currencyField` when the widget names one -- each row, or the form, carries
+ * its own -- else the deployment's default (GET /system/). A named key that is
+ * empty stays empty: that amount says it has no currency, and dressing it in
+ * the default's symbol would claim one.
+ */
+export function monetaryCurrency(
+  currencyField: string | undefined,
+  source: Readonly<Record<string, unknown>> | undefined,
+  defaultCurrency: CurrencyCode | null,
+): unknown {
+  return currencyField ? source?.[currencyField] : defaultCurrency
+}
+
+/**
  * An amount with its currency's symbol, on the currency's side: `1,234.50 €`,
  * `-$12.00`. The digits follow the locale (the browser's by default; the spec
  * pins one), always with the currency's decimals -- `12.5` beside `3.75`

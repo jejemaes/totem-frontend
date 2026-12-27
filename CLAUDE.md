@@ -222,7 +222,8 @@ the `<Field>`s of its slot -- plus `CARD_RECORD`, provided per card by `CardReco
 `RECORD_BROWSER` (`components/records/context.ts`), provided by a container to the ListView,
 CardView or ChartView it mounts. Pinia holds the
 session only: `authStore`, and `systemStore` -- the deployment's settings (`GET /system/`),
-loaded by the guard once per session, dropped on sign-out, every flag OFF while unknown.
+loaded by the guard once per session, dropped on sign-out, every flag OFF while unknown (and
+`defaultCurrency` null).
 
 ## Routing and screens
 
@@ -275,8 +276,8 @@ serves create and edit; the difference is only the scopes.
    EXPLICITLY, because `useFilter` reads the URL unless told not to, and a list in a modal
    would pick up the host page's filters — then a `<ListView :source="XXX_SOURCE">` (see *The
    generic list framework*) given `filters`, `page-size`, `sync-url` and a `storage-key`, with
-   an `#empty` block, one `<Field>` per column, and the pencil in `#actions` (a row action
-   closing over the view -- an `emit` -- goes in `:actions`). No filter bar: the container
+   an `#empty` block (`components/EmptyState.vue`), one `<Field>` per column, and the pencil
+   in `#actions` (a row action closing over the view -- an `emit` -- goes in `:actions`). No filter bar: the container
    draws it. The pencil emits `open`; ListView's `loaded` is re-emitted. Whatever the view
    reads from a row outside a column goes in `extra-fields`, or hiding that column in the cog
    blanks it.
@@ -730,6 +731,12 @@ teach `<Form>` about layout.
   while a row is checked, the CONTAINER's selection bar replaces its filter bar and runs the
   source's `selectionActions` -- see *Record actions*. OFF by default.
 
+`options.styling` (`code` for an identifier, `sentinel` for a stand-in word) and
+`options.placeholder` (what an EMPTY cell says instead of the dash, as a sentinel) are applied by
+`Cell.vue` around any widget AND a column's own slot -- an IBAN formatted in a slot needs no CSS.
+`monetary` takes an optional `currencyField` -- without it, list cell and form field alike use
+`systemStore`'s `defaultCurrency` (`monetaryCurrency`) -- and `colorSign`.
+
 A cell is not a form widget: it edits nothing and gets the whole row, hence its own registry.
 `Cell.vue` owns the skeleton and the emptiness check (`isBlankCell` -- `false` and `0` are
 values); formatting lives in `fields/cells.ts`. A one-off cell is the `<Field>`'s slot; a
@@ -924,6 +931,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | `MultiRecordFilters.vue`       | `filters/filters.ts`    |
 | `UploadButton.vue`             | `upload/upload.ts`      |
 | `ColorTag.vue`                 | `colors.ts`             |
+| `EmptyState.vue`               | `emptyState.ts`         |
 | `FileViewer.vue`               | `file/fileViewer.ts`    |
 | `PdfViewer.vue`                | `file/pdfViewer.ts`     |
 | every field                    | `fields/values.ts`      |

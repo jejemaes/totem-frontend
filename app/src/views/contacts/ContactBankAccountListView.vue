@@ -118,18 +118,11 @@ const ACTIONS: RecordAction<ContactBankAccountRow>[] = [
       empty-text="No bank account yet."
       :actions="ACTIONS"
     >
-      <Field name="iban" label="IBAN">
-        <template #default="{ value }">
-          <span class="bank-accounts__code">{{ formatIban(value) }}</span>
-        </template>
+      <Field name="iban" label="IBAN" :options="{ styling: 'code' }">
+        <template #default="{ value }">{{ formatIban(value) }}</template>
       </Field>
 
-      <Field name="bic" label="BIC" :width="25">
-        <template #default="{ value }">
-          <span v-if="value" class="bank-accounts__code">{{ value }}</span>
-          <span v-else class="muted">—</span>
-        </template>
-      </Field>
+      <Field name="bic" label="BIC" :width="25" :options="{ styling: 'code' }" />
 
       <template #actions="{ row }">
         <template v-if="canUpdate">
@@ -183,10 +176,5 @@ const ACTIONS: RecordAction<ContactBankAccountRow>[] = [
 
 .bank-accounts__footer {
   display: flex;
-}
-
-.bank-accounts__code {
-  font-family: ui-monospace, monospace;
-  font-size: 0.85rem;
 }
 </style>

@@ -10,6 +10,7 @@ import Button from 'primevue/button'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
+import EmptyState from '@/components/EmptyState.vue'
 import { formatFileSize } from '@/components/fileSize'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
@@ -89,11 +90,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       @loaded="emit('loaded', $event)"
     >
       <template #empty>
-        <div class="table-empty">
-          <i class="pi pi-folder-open" />
-          <p v-if="filters.search">No document matches “{{ filters.search }}”.</p>
-          <p v-else>No document yet.</p>
-        </div>
+        <EmptyState icon="pi pi-folder-open" noun="document" :search="filters.search" />
       </template>
 
       <!-- The icon reads the type and the mimetype, hence `fields`. -->
@@ -181,17 +178,5 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 .size {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
 }
 </style>
