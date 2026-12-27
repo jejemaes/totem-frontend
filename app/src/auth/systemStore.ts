@@ -55,5 +55,17 @@ export const useSystemStore = defineStore('system', () => {
     return inFlight
   }
 
-  return { settings, vatApiSetup, defaultCurrency, ensureLoaded }
+  /**
+   * Reads the settings again, after a screen changed what they derive from
+   * (the configuration's default currency). The previous copy is kept if the
+   * read fails: stale settings beat every flag dropping to OFF.
+   */
+  async function reload(): Promise<void> {
+    const previous = settings.value
+    settings.value = null
+    await ensureLoaded()
+    settings.value ??= previous
+  }
+
+  return { settings, vatApiSetup, defaultCurrency, ensureLoaded, reload }
 })
