@@ -14,8 +14,8 @@ import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
 import { deleteAction, type RecordAction } from '@/components/actions/actions'
+import EmptyState from '@/components/EmptyState.vue'
 import Field from '@/components/list/Field.vue'
-import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
@@ -25,7 +25,6 @@ import {
   type AccountMovementFilters,
   type AccountMovementRow,
 } from '@/resources/accountMovements'
-import { amountDirection, formatAmount } from '@/resources/accounts'
 import { displayContact } from '@/resources/contacts'
 
 import { accountMovementSource } from './accountMovementSource'
@@ -71,11 +70,6 @@ const { filters, activeFilters } = useRecordFilters<AccountMovementFilters>(SOUR
   syncUrl: props.syncUrl,
 })
 
-/** A <Field> slot is handed a generic row: the helpers below want a movement. */
-function movement(row: ListRow): AccountMovementRow {
-  return row as AccountMovementRow
-}
-
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 /**
@@ -112,12 +106,13 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-list" />
-        <p v-if="filters.search">No movement matches “{{ filters.search }}”.</p>
-        <p v-else-if="activeFilters.length">No movement matches these filters.</p>
-        <p v-else>No movement on this account yet.</p>
-      </div>
+      <EmptyState
+        icon="pi pi-list"
+        noun="movement"
+        :search="filters.search"
+        :filtered="activeFilters.length > 0"
+        none="No movement on this account yet."
+      />
     </template>
 
     <!-- Newest first, the backend's own default: a ledger is read from the top. -->
@@ -135,13 +130,14 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       :options="CONTACT"
     />
 
-    <Field name="amount" label="Amount" sortable align="end" :width="14">
-      <template #default="{ row }">
-        <div class="amount" :class="`amount--${amountDirection(movement(row).amount)}`">
-          {{ formatAmount(movement(row).amount) }}
-        </div>
-      </template>
-    </Field>
+    <Field
+      name="amount"
+      widget="monetary"
+      label="Amount"
+      sortable
+      :width="14"
+      :options="{ colorSign: true }"
+    />
 
     <!-- Empty for a movement entered by hand: only a booked one has a badge. -->
     <Field
@@ -166,30 +162,3 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
   </ListView>
 </template>
 
-<style scoped>
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
-}
-
-/* Right-aligned with tabular digits: a money column is scanned by magnitude. */
-.amount {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.amount--debit {
-  color: var(--p-red-500);
-}
-
-.amount--credit {
-  color: var(--p-primary-color);
-}
-</style>

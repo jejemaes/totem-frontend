@@ -32,6 +32,11 @@ export const useSystemStore = defineStore('system', () => {
    * one -- so a feature depending on it is hidden rather than offered broken.
    */
   const vatApiSetup = computed(() => settings.value?.vat_api_setup ?? false)
+  /**
+   * Null while unknown, the default's counterpart of a flag read OFF: an
+   * amount then shows as a bare number rather than with a guessed symbol.
+   */
+  const defaultCurrency = computed(() => settings.value?.default_currency ?? null)
 
   async function ensureLoaded(): Promise<void> {
     if (settings.value) return
@@ -50,5 +55,5 @@ export const useSystemStore = defineStore('system', () => {
     return inFlight
   }
 
-  return { settings, vatApiSetup, ensureLoaded }
+  return { settings, vatApiSetup, defaultCurrency, ensureLoaded }
 })

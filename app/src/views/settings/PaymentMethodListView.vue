@@ -15,6 +15,7 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
+import EmptyState from '@/components/EmptyState.vue'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
@@ -83,18 +84,10 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-credit-card" />
-        <p v-if="filters.search">No payment method matches “{{ filters.search }}”.</p>
-        <p v-else>No payment method yet.</p>
-      </div>
+      <EmptyState icon="pi pi-credit-card" noun="payment method" :search="filters.search" />
     </template>
 
-    <Field name="code" label="Code" sortable :width="15">
-      <template #default="{ value }">
-        <span class="payment-method-cell__code">{{ value }}</span>
-      </template>
-    </Field>
+    <Field name="code" label="Code" sortable :width="15" :options="{ styling: 'code' }" />
 
     <Field name="name" label="Name" sortable />
 
@@ -108,10 +101,8 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     />
 
     <!-- Printed by groups of four; empty on a cash method. -->
-    <Field name="iban" label="IBAN" :width="25">
-      <template #default="{ value }">
-        <span class="payment-method-cell__code">{{ formatIban(value) }}</span>
-      </template>
+    <Field name="iban" label="IBAN" :width="25" :options="{ styling: 'code' }">
+      <template #default="{ value }">{{ formatIban(value) }}</template>
     </Field>
 
     <Field name="active" label="Active" :width="10">
@@ -134,22 +125,3 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
   </ListView>
 </template>
 
-<style scoped>
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
-}
-
-/* A code or an IBAN is an identifier, read character by character. */
-.payment-method-cell__code {
-  font-family: ui-monospace, monospace;
-  font-size: 0.85rem;
-}
-</style>

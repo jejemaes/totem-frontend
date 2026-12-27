@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { currencyAffixes, currencyOf, formatMonetary } from './currencies'
+import { currencyAffixes, currencyOf, formatMonetary, monetaryCurrency } from './currencies'
+
+describe('monetaryCurrency', () => {
+  it('reads the named key, even empty, over the default', () => {
+    expect(monetaryCurrency('currency_code', { currency_code: 'USD' }, 'EUR')).toBe('USD')
+    expect(monetaryCurrency('currency_code', { currency_code: null }, 'EUR')).toBeNull()
+  })
+
+  it('falls back to the default when no key is named', () => {
+    expect(monetaryCurrency(undefined, { currency_code: 'USD' }, 'EUR')).toBe('EUR')
+    expect(monetaryCurrency(undefined, undefined, null)).toBeNull()
+  })
+})
 
 describe('formatMonetary', () => {
   it('puts the euro after the number and the dollar before it', () => {

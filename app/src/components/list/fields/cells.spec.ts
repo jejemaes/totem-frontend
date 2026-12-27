@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import {
   badgeSeverity,
+  cellStyling,
   colorIndex,
   formatDate,
   formatDateTime,
   formatNumber,
   formatText,
   isBlankCell,
+  numberSign,
   relationLabel,
   relationOf,
   relationsOf,
@@ -99,6 +101,33 @@ describe('selectionLabel', () => {
 
   it('is empty for null', () => {
     expect(selectionLabel(null, choices)).toBeNull()
+  })
+})
+
+describe('cellStyling', () => {
+  it('keeps the two known stylings', () => {
+    expect(cellStyling({ styling: 'code' })).toBe('code')
+    expect(cellStyling({ styling: 'sentinel' })).toBe('sentinel')
+  })
+
+  it('falls back to normal for none or an unknown one', () => {
+    expect(cellStyling(undefined)).toBe('normal')
+    expect(cellStyling({})).toBe('normal')
+    expect(cellStyling({ styling: 'bold' as never })).toBe('normal')
+  })
+})
+
+describe('numberSign', () => {
+  it('reads a decimal string the API sends', () => {
+    expect(numberSign('-12.50')).toBe('negative')
+    expect(numberSign(3)).toBe('positive')
+  })
+
+  it('gives zero and nothing no side', () => {
+    expect(numberSign(0)).toBeNull()
+    expect(numberSign('0.00')).toBeNull()
+    expect(numberSign(null)).toBeNull()
+    expect(numberSign('abc')).toBeNull()
   })
 })
 

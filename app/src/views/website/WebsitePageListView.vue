@@ -12,6 +12,7 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
+import EmptyState from '@/components/EmptyState.vue'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
@@ -60,19 +61,13 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-file" />
-        <p v-if="filters.search">No page matches “{{ filters.search }}”.</p>
-        <p v-else>No page yet.</p>
-      </div>
+      <EmptyState icon="pi pi-file" noun="page" :search="filters.search" />
     </template>
 
     <Field name="title" label="Title" sortable />
 
-    <Field name="slug" label="Slug" sortable>
-      <template #default="{ value }">
-        <span class="page-cell__slug">/{{ value }}</span>
-      </template>
+    <Field name="slug" label="Slug" sortable :options="{ styling: 'code' }">
+      <template #default="{ value }">/{{ value }}</template>
     </Field>
 
     <Field name="is_published" label="Published" sortable :width="12">
@@ -95,23 +90,3 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
   </ListView>
 </template>
 
-<style scoped>
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
-}
-
-/* A URL part is not prose: it reads character by character. */
-.page-cell__slug {
-  font-family: ui-monospace, monospace;
-  font-size: 0.85rem;
-  word-break: break-all;
-}
-</style>

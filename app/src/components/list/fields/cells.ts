@@ -18,7 +18,12 @@ import {
   toNumberOrNull,
 } from '@/components/form/fields/values'
 import { displayRelation, type RelationRecord } from '@/components/form/fields/many2one'
-import type { BadgeSeverity, ChoiceInput, FieldOptions } from '@/components/form/fields/types'
+import type {
+  BadgeSeverity,
+  CellStyling,
+  ChoiceInput,
+  FieldOptions,
+} from '@/components/form/fields/types'
 
 /** What an empty cell shows. One dash, not a blank: a blank reads as "still loading". */
 export const EMPTY_CELL = '—'
@@ -32,6 +37,27 @@ export function isBlankCell(value: unknown): boolean {
   if (typeof value === 'string') return value.trim() === ''
   if (Array.isArray(value)) return value.length === 0
   return false
+}
+
+/**
+ * The styling a column asked for, `normal` for anything else: the option is
+ * typed, but an `:options` built at runtime is not checked, and an unknown
+ * name must not leak into a class.
+ */
+export function cellStyling(options: FieldOptions | undefined): CellStyling {
+  const styling = options?.styling
+  return styling === 'code' || styling === 'sentinel' ? styling : 'normal'
+}
+
+/**
+ * The side of an amount, for colouring: `negative` below zero, `positive`
+ * above. Zero and an unreadable value are neither, and stay uncoloured rather
+ * than pretend to be a credit.
+ */
+export function numberSign(value: unknown): 'negative' | 'positive' | null {
+  const amount = toNumberOrNull(value)
+  if (amount === null || amount === 0) return null
+  return amount < 0 ? 'negative' : 'positive'
 }
 
 /** A string or a finite number as text; anything else (an object) is empty. */

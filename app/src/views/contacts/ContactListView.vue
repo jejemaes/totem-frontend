@@ -12,6 +12,7 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
+import EmptyState from '@/components/EmptyState.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
@@ -70,11 +71,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-address-book" />
-        <p v-if="filters.search">No contact matches “{{ filters.search }}”.</p>
-        <p v-else>No contact yet.</p>
-      </div>
+      <EmptyState icon="pi pi-address-book" noun="contact" :search="filters.search" />
     </template>
 
     <!-- `display_name`, the backend's own default ordering: the name of a
@@ -151,18 +148,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 
 .contact-cell__name {
   font-weight: 500;
-}
-
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
 }
 
 .link {

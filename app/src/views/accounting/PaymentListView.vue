@@ -17,6 +17,7 @@ import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
 import { deleteAction, type RecordAction } from '@/components/actions/actions'
+import EmptyState from '@/components/EmptyState.vue'
 import { toNumberOrNull } from '@/components/form/fields/values'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
@@ -127,12 +128,12 @@ function signedAmount(row: PaymentRow): string {
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-money-bill" />
-        <p v-if="filters.search">No payment matches “{{ filters.search }}”.</p>
-        <p v-else-if="activeFilters.length">No payment matches these filters.</p>
-        <p v-else>No payment yet.</p>
-      </div>
+      <EmptyState
+        icon="pi pi-money-bill"
+        noun="payment"
+        :search="filters.search"
+        :filtered="activeFilters.length > 0"
+      />
     </template>
 
     <!-- Newest first, the backend's own default. -->
@@ -260,18 +261,6 @@ function signedAmount(row: PaymentRow): string {
 </template>
 
 <style scoped>
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
-}
-
 /* Right-aligned with tabular digits: a money column is scanned by magnitude. */
 .amount {
   text-align: right;

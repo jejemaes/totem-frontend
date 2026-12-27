@@ -37,6 +37,7 @@ import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
 import BalanceTotalNumber from '@/components/BalanceTotalNumber.vue'
 import ColorTag from '@/components/ColorTag.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import { formatAmount, sumAmounts } from '@/resources/accounts'
 import { listBudgetBalance, type BudgetBalanceRow } from '@/resources/budgetPositions'
 
@@ -174,10 +175,7 @@ defineExpose({ reload: load })
       :loading="loading && loaded"
     >
       <template #empty>
-        <div class="table-empty">
-          <i class="pi pi-chart-bar" />
-          <p>No category in this budget yet.</p>
-        </div>
+        <EmptyState icon="pi pi-chart-bar" noun="category" none="No category in this budget yet." />
       </template>
 
       <Column field="name" header="Category" style="min-width: 14rem">
@@ -303,18 +301,6 @@ defineExpose({ reload: load })
 .balance {
   display: grid;
   gap: 1rem;
-}
-
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
 }
 
 /* Right-aligned with tabular digits: a money column is scanned by magnitude. */

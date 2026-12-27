@@ -27,9 +27,7 @@ import type { ListFilters, ListQuery, Page } from '@/api/list'
 import { can } from '@/auth/permissions'
 import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import Field from '@/components/list/Field.vue'
-import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
-import { formatAmount } from '@/resources/accounts'
 import {
   BUDGET_LINE_SORTABLE,
   deleteBudgetLine,
@@ -82,11 +80,6 @@ const resequence =
   props.orderable && canUpdate.value
     ? (ids: string[]): Promise<void> => resequenceBudgetLines(props.budgetId, ids)
     : undefined
-
-/** A <Field> slot is handed a generic row: formatAmount wants a line. */
-function line(row: ListRow): BudgetLineRow {
-  return row as BudgetLineRow
-}
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
@@ -151,11 +144,7 @@ const ACTIONS: RecordAction<BudgetLineRow>[] = [
       <Field v-if="!orderable" name="sequence" widget="integer" label="Sequence" sortable
              :width="15" />
 
-      <Field name="planned_amount" label="Planned" sortable align="end" :width="20">
-        <template #default="{ row }">
-          <div class="amount">{{ formatAmount(line(row).planned_amount) }}</div>
-        </template>
-      </Field>
+      <Field name="planned_amount" widget="monetary" label="Planned" sortable :width="20" />
 
       <template #actions="{ row }">
         <Button
@@ -207,11 +196,5 @@ const ACTIONS: RecordAction<BudgetLineRow>[] = [
 
 .lines__footer {
   display: flex;
-}
-
-/* Right-aligned with tabular digits: a money column is scanned by magnitude. */
-.amount {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 </style>

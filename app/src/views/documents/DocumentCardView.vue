@@ -15,6 +15,7 @@ import { useTemplateRef } from 'vue'
 import CardView from '@/components/card/CardView.vue'
 import Field from '@/components/card/Field.vue'
 import type { CardRecord } from '@/components/card/fields/types'
+import EmptyState from '@/components/EmptyState.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
   documentIcon,
@@ -84,11 +85,7 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="document-cards__empty">
-        <i class="pi pi-folder-open" />
-        <p v-if="filters.search">No document matches “{{ filters.search }}”.</p>
-        <p v-else>No document yet.</p>
-      </div>
+      <EmptyState icon="pi pi-folder-open" noun="document" :search="filters.search" />
     </template>
 
     <!-- The icon fallback reads the type and the mimetype, hence `fields`. -->
@@ -171,23 +168,5 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
 .document-cards__details {
   display: grid;
   gap: 0.35rem;
-}
-
-.document-cards__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 2.5rem 1rem;
-  color: var(--app-muted);
-}
-
-.document-cards__empty i {
-  font-size: 2rem;
-  opacity: 0.5;
-}
-
-.document-cards__empty p {
-  margin: 0;
 }
 </style>

@@ -9,11 +9,11 @@ import Button from 'primevue/button'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
+import EmptyState from '@/components/EmptyState.vue'
 import Field from '@/components/list/Field.vue'
-import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
-import type { AccountCategoryFilters, AccountCategoryRow } from '@/resources/accountCategories'
+import type { AccountCategoryFilters } from '@/resources/accountCategories'
 import { displayAccount } from '@/resources/accounts'
 
 import { ACCOUNT_CATEGORY_SOURCE } from './accountCategorySource'
@@ -43,10 +43,14 @@ const { filters } = useRecordFilters<AccountCategoryFilters>(
   { syncUrl: props.syncUrl },
 )
 
-/** A <Field> slot is handed a generic row: the helpers below want a category. */
-function category(row: ListRow): AccountCategoryRow {
-  return row as AccountCategoryRow
-}
+/*
+ * Declared once, outside the template: an object literal naming a binding is
+ * rebuilt on every render, and each new one is new props for its <Field> --
+ * which re-registers, and re-renders the list (see AccountMovementListView).
+ * No owner means usable everywhere: the placeholder says so rather than leave
+ * a hole.
+ */
+const ACCOUNT = { relationDisplay: displayAccount, placeholder: 'General' }
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
@@ -64,24 +68,14 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     @loaded="emit('loaded', $event)"
   >
     <template #empty>
-      <div class="table-empty">
-        <i class="pi pi-tags" />
-        <p v-if="filters.search">No category matches “{{ filters.search }}”.</p>
-        <p v-else>No category yet.</p>
-      </div>
+      <EmptyState icon="pi pi-tags" noun="category" :search="filters.search" />
     </template>
 
     <Field name="name" label="Name" sortable />
 
     <Field name="color" widget="color" label="Colour" sortable :width="10" />
 
-    <Field name="account" label="Account">
-      <template #default="{ row }">
-        <span v-if="category(row).account">{{ displayAccount(category(row).account!) }}</span>
-        <!-- No owner means usable everywhere: say so rather than leave a hole. -->
-        <span v-else class="category-cell__general">General</span>
-      </template>
-    </Field>
+    <Field name="account" widget="many2one" label="Account" :options="ACCOUNT" />
 
     <template #actions="{ row }">
       <Button
@@ -97,21 +91,3 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
   </ListView>
 </template>
 
-<style scoped>
-.table-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  color: var(--app-muted);
-}
-
-.table-empty i {
-  font-size: 1.5rem;
-}
-
-.category-cell__general {
-  color: var(--app-muted);
-  font-style: italic;
-}
-</style>

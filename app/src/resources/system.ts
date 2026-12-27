@@ -10,11 +10,14 @@
  */
 
 import { apiFetch } from '@/api/client'
+import type { CurrencyCode } from '@/resources/currencies'
 
-/** SystemSchema: flags only, never the secrets behind them. */
+/** SystemSchema: flags and defaults, never the secrets behind them. */
 export interface SystemSettings {
   /** A VAT registry API key is configured, so a VAT number can be looked up. */
   vat_api_setup: boolean
+  /** The deployment's currency (`base_default_currency`): an amount naming none is in it. */
+  default_currency: CurrencyCode
 }
 
 export function fetchSystem(signal?: AbortSignal): Promise<SystemSettings> {

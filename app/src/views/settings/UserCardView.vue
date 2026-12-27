@@ -19,6 +19,7 @@ import type { ActionEntry } from '@/components/actions/actions'
 import CardView from '@/components/card/CardView.vue'
 import Field from '@/components/card/Field.vue'
 import type { CardRecord } from '@/components/card/fields/types'
+import EmptyState from '@/components/EmptyState.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
   avatarUrl,
@@ -126,11 +127,7 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
       @loaded="emit('loaded', $event)"
     >
       <template #empty>
-        <div class="user-cards__empty">
-          <i class="pi pi-users" />
-          <p v-if="filters.search">No user matches “{{ filters.search }}”.</p>
-          <p v-else>No user.</p>
-        </div>
+        <EmptyState icon="pi pi-users" noun="user" :search="filters.search" none="No user." />
       </template>
 
       <!-- The initials, until the list route answers a URL an <img> can load:
@@ -216,23 +213,5 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
 .user-cards__avatar--image {
   border-radius: 50%;
   object-fit: cover;
-}
-
-.user-cards__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 2.5rem 1rem;
-  color: var(--app-muted);
-}
-
-.user-cards__empty i {
-  font-size: 2rem;
-  opacity: 0.5;
-}
-
-.user-cards__empty p {
-  margin: 0;
 }
 </style>
