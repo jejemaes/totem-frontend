@@ -14,6 +14,7 @@
 
 import { apiDelete, apiFetch, fetchDefaultValues, patchJson, postJson } from '@/api/client'
 import { fetchList, type ListQuery, type Page } from '@/api/list'
+import type { BadgeSeverity } from '@/components/form/fields/types'
 import type { Amount } from '@/resources/accounts'
 import type { ContactRef } from '@/resources/contacts'
 import type { CurrencyCode } from '@/resources/currencies'
@@ -56,13 +57,12 @@ export const PAYMENT_TARGET_TYPE_CHOICES = [
   { value: 'expense', label: 'Expense' },
 ] as const satisfies readonly { value: PaymentTargetType; label: string }[]
 
-/** The PrimeVue `Tag` severity of a state: done reads green, cancelled red. */
-export function paymentStateSeverity(state: unknown): 'secondary' | 'warn' | 'danger' | 'success' {
-  if (state === 'done') return 'success'
-  if (state === 'pending') return 'warn'
-  if (state === 'cancelled') return 'danger'
-  return 'secondary'
-}
+/** The badge colour of a state: done reads green, cancelled red, a draft neutral. */
+export const PAYMENT_STATE_BADGES = {
+  pending: 'warn',
+  cancelled: 'danger',
+  done: 'success',
+} as const satisfies Partial<Record<PaymentState, BadgeSeverity>>
 
 /** The movement a done payment was booked as. */
 export type PaymentAccountMovementRef = {

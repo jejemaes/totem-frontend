@@ -13,7 +13,6 @@
  * key in `?fields=`.
  */
 import Button from 'primevue/button'
-import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
@@ -31,9 +30,9 @@ import {
   deletePayment,
   isPaymentDeletable,
   PAYMENT_DIRECTION_CHOICES,
+  PAYMENT_STATE_BADGES,
   PAYMENT_STATE_CHOICES,
   PAYMENT_TARGET_TYPE_CHOICES,
-  paymentStateSeverity,
   type PaymentFilters,
   type PaymentRow,
 } from '@/resources/payments'
@@ -70,11 +69,6 @@ function payment(row: ListRow): PaymentRow {
   return row as PaymentRow
 }
 
-/** The label of a state, the raw value when the backend grew one unknown here. */
-function stateLabel(state: unknown): string {
-  return PAYMENT_STATE_CHOICES.find((choice) => choice.value === state)?.label ?? String(state)
-}
-
 /*
  * Declared once, outside the template: an object literal naming a binding is
  * rebuilt on every render, and each new one is new props for its <Field> --
@@ -85,6 +79,7 @@ const PAYMENT_METHOD = { relationDisplay: displayPaymentMethod }
 const PAYMENT_DIRECTION_OPTIONS = { choices: [...PAYMENT_DIRECTION_CHOICES] }
 const PAYMENT_TARGET_TYPE_OPTIONS = { choices: [...PAYMENT_TARGET_TYPE_CHOICES] }
 const EXPENSE = { relationDisplay: displayExpense }
+const STATE = { choices: [...PAYMENT_STATE_CHOICES], badges: PAYMENT_STATE_BADGES }
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
@@ -189,11 +184,14 @@ function signedAmount(row: PaymentRow): string {
 
     <Field name="currency_code" label="Currency" :width="8" :default-display="false" />
 
-    <Field name="state" label="State" sortable :width="10">
-      <template #default="{ value }">
-        <Tag :value="stateLabel(value)" :severity="paymentStateSeverity(value)" />
-      </template>
-    </Field>
+    <Field
+      name="state"
+      widget="selection_badge"
+      label="State"
+      sortable
+      :width="10"
+      :options="STATE"
+    />
 
     <Field
       name="target_type"

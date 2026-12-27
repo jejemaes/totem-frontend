@@ -35,6 +35,7 @@ import {
   type Page,
 } from '@/api/list'
 import type { RelationRecord } from '@/components/form/fields/many2one'
+import type { BadgeSeverity } from '@/components/form/fields/types'
 import type { AccountCategoryRef } from '@/resources/accountCategories'
 import type { AccountRef, Amount } from '@/resources/accounts'
 import type { ContactRef } from '@/resources/contacts'
@@ -75,12 +76,11 @@ export function expenseStatusLabel(status: unknown): string {
   return choice?.label ?? (typeof status === 'string' ? status : '')
 }
 
-/** The PrimeVue `Tag` severity of a status: done reads green, cancelled red. */
-export function expenseStatusSeverity(status: unknown): 'secondary' | 'success' | 'danger' {
-  if (status === 'done') return 'success'
-  if (status === 'cancelled') return 'danger'
-  return 'secondary'
-}
+/** The badge colour of a status: done reads green, cancelled red, a draft neutral. */
+export const EXPENSE_STATUS_BADGES = {
+  done: 'success',
+  cancelled: 'danger',
+} as const satisfies Partial<Record<ExpenseStatus, BadgeSeverity>>
 
 /** The backend's `ExpenseType`. Always editable: its movement does not copy it. */
 export type ExpenseType = 'invoice' | 'receipt'
@@ -111,12 +111,12 @@ export function expensePaymentStatusLabel(status: unknown): string {
   return choice?.label ?? (typeof status === 'string' ? status : '')
 }
 
-/** The PrimeVue `Tag` severity of a status: paid reads green, not paid red. */
-export function expensePaymentStatusSeverity(status: unknown): 'danger' | 'warn' | 'success' {
-  if (status === 'paid') return 'success'
-  if (status === 'partially_paid') return 'warn'
-  return 'danger'
-}
+/** The badge colour of a status: paid reads green, not paid red. */
+export const EXPENSE_PAYMENT_STATUS_BADGES = {
+  not_paid: 'danger',
+  partially_paid: 'warn',
+  paid: 'success',
+} as const satisfies Record<ExpensePaymentStatus, BadgeSeverity>
 
 /**
  * One expense, as the list and the detail both return it.

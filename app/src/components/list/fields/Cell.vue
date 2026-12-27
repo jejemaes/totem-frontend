@@ -23,6 +23,7 @@ import IntegerCell from './IntegerCell.vue'
 import ManyToManyTagsCell from './ManyToManyTagsCell.vue'
 import ManyToOneCell from './ManyToOneCell.vue'
 import MonetaryCell from './MonetaryCell.vue'
+import SelectionBadgeCell from './SelectionBadgeCell.vue'
 import SelectionCell from './SelectionCell.vue'
 import type { ListRow, ListWidget } from './types'
 
@@ -47,6 +48,7 @@ const LIST_WIDGETS: Record<ListWidget, Component> = {
   float: FloatCell,
   monetary: MonetaryCell,
   selection: SelectionCell,
+  selection_badge: SelectionBadgeCell,
   date: DateCell,
   datetime: DateTimeCell,
   color: ColorCell,

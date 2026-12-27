@@ -17,6 +17,7 @@ import FieldGroup from '@/components/form/FieldGroup.vue'
 import FormColumns from '@/components/form/FormColumns.vue'
 import FormView from '@/components/form/FormView.vue'
 import FileInputWidget from '@/components/form/widget/FileInputWidget.vue'
+import { badgeSeverity } from '@/components/list/fields/cells'
 import { useResourceForm } from '@/composables/useResourceForm'
 import {
   searchApplicableCategories,
@@ -34,10 +35,10 @@ import {
   EXPENSE_FILE_ACCEPT,
   EXPENSE_MAX_UPLOAD_BYTES,
   EXPENSE_TYPE_CHOICES,
+  EXPENSE_PAYMENT_STATUS_BADGES,
+  EXPENSE_STATUS_BADGES,
   expensePaymentStatusLabel,
-  expensePaymentStatusSeverity,
   expenseStatusLabel,
-  expenseStatusSeverity,
   resetExpenses,
   updateExpense,
   type ExpenseCreatePayload,
@@ -377,12 +378,12 @@ const title = computed(() => {
         <div v-if="record" class="expense-form__status">
           <Tag
             :value="expenseStatusLabel(record.status)"
-            :severity="expenseStatusSeverity(record.status)"
+            :severity="badgeSeverity(record.status, EXPENSE_STATUS_BADGES)"
           />
           <Tag
             v-if="record.payment_status"
             :value="expensePaymentStatusLabel(record.payment_status)"
-            :severity="expensePaymentStatusSeverity(record.payment_status)"
+            :severity="badgeSeverity(record.payment_status, EXPENSE_PAYMENT_STATUS_BADGES)"
           />
         </div>
       </div>

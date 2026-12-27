@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  badgeSeverity,
   colorIndex,
   formatDate,
   formatDateTime,
@@ -98,6 +99,22 @@ describe('selectionLabel', () => {
 
   it('is empty for null', () => {
     expect(selectionLabel(null, choices)).toBeNull()
+  })
+})
+
+describe('badgeSeverity', () => {
+  const badges = { done: 'success', cancelled: 'danger', 0: 'warn' } as const
+
+  it('reads the colour of a mapped value, 0 included', () => {
+    expect(badgeSeverity('done', badges)).toBe('success')
+    expect(badgeSeverity(0, badges)).toBe('warn')
+  })
+
+  it('is neutral for an unmapped, an empty or an inherited key', () => {
+    expect(badgeSeverity('draft', badges)).toBe('secondary')
+    expect(badgeSeverity(null, badges)).toBe('secondary')
+    expect(badgeSeverity('toString', badges)).toBe('secondary')
+    expect(badgeSeverity('done', undefined)).toBe('secondary')
   })
 })
 

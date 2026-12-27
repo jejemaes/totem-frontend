@@ -255,13 +255,13 @@ const DEMO_SOURCE = defineRecordSource<DemoRow, DemoFilters>({
                  :options="{ maxFractionDigits: 2 }" />
           <Field name="due_date" widget="date" label="Due" sortable />
           <Field name="seen_at" widget="datetime" label="Seen at" :default-display="false" />
-          <Field name="status" widget="selection" label="Status" sortable
+          <Field name="status" widget="selection_badge" label="Status" sortable
                  :options="{ choices: [
                    { value: 'draft', label: 'Draft' },
                    { value: 'sent', label: 'Sent' },
                    { value: 'done', label: 'Done' },
-                 ] }"
-                 help="'archived' has no label: it shows raw." />
+                 ], badges: { sent: 'warn', done: 'success' } }"
+                 help="'archived' has no label nor colour: it shows raw, neutral." />
           <Field name="color" widget="color" label="Colour" :default-display="false" />
           <Field name="country" widget="many2one" label="Country" />
           <Field name="tags" widget="many2many_tags" label="Tags" :default-display="false"

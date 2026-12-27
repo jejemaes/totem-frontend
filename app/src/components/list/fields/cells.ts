@@ -18,7 +18,7 @@ import {
   toNumberOrNull,
 } from '@/components/form/fields/values'
 import { displayRelation, type RelationRecord } from '@/components/form/fields/many2one'
-import type { ChoiceInput, FieldOptions } from '@/components/form/fields/types'
+import type { BadgeSeverity, ChoiceInput, FieldOptions } from '@/components/form/fields/types'
 
 /** What an empty cell shows. One dash, not a blank: a blank reads as "still loading". */
 export const EMPTY_CELL = '—'
@@ -87,6 +87,21 @@ export function selectionLabel(value: unknown, choices: ChoiceInput[] | undefine
   if (isBlankCell(value)) return null
   const match = normaliseChoices(choices).find((choice) => choice.value === value)
   return match?.label ?? formatText(value)
+}
+
+/**
+ * The badge colour of a selection value. Anything the table does not name --
+ * an unknown value, a number looked up in a table keyed by string -- is
+ * `secondary`: an unmapped status must stay readable, not borrow the colour
+ * of another.
+ */
+export function badgeSeverity(
+  value: unknown,
+  badges: Readonly<Record<string, BadgeSeverity>> | undefined,
+): BadgeSeverity {
+  if (badges === undefined || isBlankCell(value)) return 'secondary'
+  const key = String(value)
+  return Object.hasOwn(badges, key) ? badges[key] : 'secondary'
 }
 
 function isRecord(value: unknown): value is RelationRecord {

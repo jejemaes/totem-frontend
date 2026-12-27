@@ -73,6 +73,13 @@ export interface SelectionChoice {
 export type ChoiceInput = string | number | SelectionChoice
 
 /**
+ * A PrimeVue `Tag` severity: the colour of a badge. A severity rather than a
+ * palette index (`FIELD_COLORS`): a status MEANS something -- green is done,
+ * red is cancelled -- and the severities already follow the light/dark theme.
+ */
+export type BadgeSeverity = 'secondary' | 'info' | 'success' | 'warn' | 'danger' | 'contrast'
+
+/**
  * Free-form configuration, interpreted by each widget. The keys below are the
  * ones the widgets read; anything else is carried and ignored -- which is
  * what makes this an extension point rather than a fixed schema.
@@ -80,6 +87,12 @@ export type ChoiceInput = string | number | SelectionChoice
 export interface FieldOptions {
   /** SelectionField: the choice list. Required for that widget. */
   choices?: ChoiceInput[]
+  /**
+   * The list's `selection_badge` cell: the badge colour of each value, keyed by
+   * the value. A value missing from it -- or one the backend grew since -- is
+   * drawn `secondary`, the neutral one. The label still comes from `choices`.
+   */
+  badges?: Readonly<Record<string, BadgeSeverity>>
   placeholder?: string
   /** TextField: textarea height. */
   rows?: number
