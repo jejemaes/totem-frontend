@@ -3,6 +3,7 @@ import Fieldset from 'primevue/fieldset'
 import { computed } from 'vue'
 
 import { can } from '@/auth/permissions'
+import { useSystemStore } from '@/auth/systemStore'
 import type { FormData } from '@/components/form/context'
 import Field from '@/components/form/fields/Field.vue'
 import type { FieldValue } from '@/components/form/fields/types'
@@ -15,6 +16,7 @@ import {
   type ConfigurationUpdatePayload,
 } from '@/resources/configuration'
 import { countryDisplayNames, searchCountries } from '@/resources/countries'
+import { CURRENCY_CODE_CHOICES, currencyOf } from '@/resources/currencies'
 
 /*
  * The deployment's configuration parameters, with NO router: every way out is
@@ -63,6 +65,7 @@ function toForm(configuration: Configuration): FormData {
     account_ocr_veryfi_client_id: configuration.account_ocr_veryfi_client_id,
     account_ocr_veryfi_client_secret: configuration.account_ocr_veryfi_client_secret,
     account_ocr_veryfi_api_key: configuration.account_ocr_veryfi_api_key,
+    base_default_currency: configuration.base_default_currency,
     contact_default_country: configuration.contact_default_country,
   }
 }
@@ -83,6 +86,12 @@ function updatePayload(changed: FormData): ConfigurationUpdatePayload {
   if ('account_ocr_veryfi_api_key' in changed) {
     body.account_ocr_veryfi_api_key = text(changed.account_ocr_veryfi_api_key)
   }
+  // Required in the form, and the write schema refuses `null`: a value that
+  // is none of our codes is left out rather than sent to fail as a 422.
+  const currency = currencyOf(changed.base_default_currency)
+  if ('base_default_currency' in changed && currency) {
+    body.base_default_currency = currency.code
+  }
   if ('contact_default_country' in changed) {
     body.contact_default_country = text(changed.contact_default_country)
   }
@@ -95,6 +104,7 @@ const form: ResourceForm = useResourceForm<Configuration>({
     account_ocr_veryfi_client_id: null,
     account_ocr_veryfi_client_secret: null,
     account_ocr_veryfi_api_key: null,
+    base_default_currency: null,
     contact_default_country: null,
   },
   toForm,
@@ -104,7 +114,13 @@ const form: ResourceForm = useResourceForm<Configuration>({
   create: () => Promise.reject(new Error('The configuration cannot be created.')),
   update: (_id, changed) => updateConfiguration(updatePayload(changed)),
   notFoundMessage: 'The configuration could not be found.',
-  onSaved: (configuration) => emit('saved', configuration),
+  onSaved: (configuration) => {
+    // The default currency reaches every amount through /system/, loaded once
+    // per session: read it again, or the amounts keep the old symbol until the
+    // next sign-in.
+    void useSystemStore().reload()
+    emit('saved', configuration)
+  },
 })
 </script>
 
@@ -112,11 +128,24 @@ const form: ResourceForm = useResourceForm<Configuration>({
   <FormView
     :form="form"
     title="Configuration"
-    :skeleton="4"
+    :skeleton="5"
     :cancellable="false"
     :readonly="!canUpdate"
     @title="emit('title', $event)"
   >
+    <Fieldset legend="General">
+      <div class="configuration__fields">
+        <Field
+          name="base_default_currency"
+          widget="selection"
+          label="Default currency"
+          help="Currency proposed for a new amount, and shown on an amount that names none."
+          required
+          :options="{ choices: CURRENCY_CODE_CHOICES }"
+        />
+      </div>
+    </Fieldset>
+
     <Fieldset legend="Contacts">
       <div class="configuration__fields">
         <!-- The parameter holds the bare ISO code, with no nested record to
