@@ -14,9 +14,9 @@
  * a field.
  */
 
-import type { FieldOptions } from '@/components/form/fields/types'
+import type { BadgeSeverity, FieldOptions } from '@/components/form/fields/types'
 
-export type { FieldOptions }
+export type { BadgeSeverity, FieldOptions }
 
 /** The widget names accepted by a list `<Field widget="...">`. */
 export type ListWidget =
@@ -26,6 +26,7 @@ export type ListWidget =
   | 'float'
   | 'monetary'
   | 'selection'
+  | 'selection_badge'
   | 'date'
   | 'datetime'
   | 'color'

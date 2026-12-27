@@ -15,7 +15,6 @@
  * selection -- the rows are `selectable`.
  */
 import Button from 'primevue/button'
-import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
@@ -25,10 +24,10 @@ import { useRecordFilters } from '@/composables/useRecordFilters'
 import { displayAccount } from '@/resources/accounts'
 import { displayContact } from '@/resources/contacts'
 import {
-  expensePaymentStatusLabel,
-  expensePaymentStatusSeverity,
-  expenseStatusLabel,
-  expenseStatusSeverity,
+  EXPENSE_PAYMENT_STATUS_BADGES,
+  EXPENSE_PAYMENT_STATUS_CHOICES,
+  EXPENSE_STATUS_BADGES,
+  EXPENSE_STATUS_CHOICES,
   expenseTypeLabel,
   type ExpenseFilters,
 } from '@/resources/expenses'
@@ -71,6 +70,11 @@ const MONETARY = { currencyField: 'currency_code' }
  */
 const CONTACT = { relationDisplay: displayContact }
 const ACCOUNT = { relationDisplay: displayAccount }
+const STATUS = { choices: [...EXPENSE_STATUS_CHOICES], badges: EXPENSE_STATUS_BADGES }
+const PAYMENT_STATUS = {
+  choices: [...EXPENSE_PAYMENT_STATUS_CHOICES],
+  badges: EXPENSE_PAYMENT_STATUS_BADGES,
+}
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
@@ -108,15 +112,13 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 
     <Field name="name" label="Name" />
 
-    <Field name="status" label="Status" :width="10">
-      <template #default="{ value }">
-        <Tag
-          v-if="value"
-          :value="expenseStatusLabel(value)"
-          :severity="expenseStatusSeverity(value)"
-        />
-      </template>
-    </Field>
+    <Field
+      name="status"
+      widget="selection_badge"
+      label="Status"
+      :width="10"
+      :options="STATUS"
+    />
 
     <!-- Newest first: the source's default sort. -->
     <Field name="date" widget="date" label="Date" sortable :width="10" />
@@ -147,15 +149,13 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       :options="MONETARY"
     />
 
-    <Field name="payment_status" label="Payment status" :width="12">
-      <template #default="{ value }">
-        <Tag
-          v-if="value"
-          :value="expensePaymentStatusLabel(value)"
-          :severity="expensePaymentStatusSeverity(value)"
-        />
-      </template>
-    </Field>
+    <Field
+      name="payment_status"
+      widget="selection_badge"
+      label="Payment status"
+      :width="12"
+      :options="PAYMENT_STATUS"
+    />
 
     <Field name="type" label="Type" :width="10" :default-display="false">
       <template #default="{ value }">{{ expenseTypeLabel(value) }}</template>

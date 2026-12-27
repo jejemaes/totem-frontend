@@ -10,7 +10,6 @@
  * container's, built from the same source.
  */
 import Button from 'primevue/button'
-import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
@@ -21,7 +20,8 @@ import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
   deleteAccountMovement,
-  movementOriginLabel,
+  MOVEMENT_ORIGIN_BADGES,
+  MOVEMENT_ORIGIN_CHOICES,
   type AccountMovementFilters,
   type AccountMovementRow,
 } from '@/resources/accountMovements'
@@ -64,6 +64,7 @@ const SOURCE = accountMovementSource(props.accountId)
  * forces every child to update.
  */
 const CONTACT = { relationDisplay: displayContact }
+const ORIGIN = { choices: [...MOVEMENT_ORIGIN_CHOICES], badges: MOVEMENT_ORIGIN_BADGES }
 
 // The container's set: its bar writes it, this view reads it (its empty block).
 const { filters, activeFilters } = useRecordFilters<AccountMovementFilters>(SOURCE.filterFields, {
@@ -143,11 +144,13 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     </Field>
 
     <!-- Empty for a movement entered by hand: only a booked one has a badge. -->
-    <Field name="origin_type" label="Origin" :width="10">
-      <template #default="{ value }">
-        <Tag v-if="value" :value="movementOriginLabel(value)" severity="info" />
-      </template>
-    </Field>
+    <Field
+      name="origin_type"
+      widget="selection_badge"
+      label="Origin"
+      :width="10"
+      :options="ORIGIN"
+    />
 
     <template #actions="{ row }">
       <Button

@@ -14,6 +14,7 @@
 import { apiDelete, apiFetch, fetchDefaultValues, patchJson, postJson } from '@/api/client'
 import { fetchGroups, type GroupPage, type GroupQuery } from '@/api/groupBy'
 import { fetchList, type ListQuery, type Page } from '@/api/list'
+import type { BadgeSeverity } from '@/components/form/fields/types'
 
 import type { AccountCategoryRef } from './accountCategories'
 import type { AccountRef, Amount } from './accounts'
@@ -146,11 +147,10 @@ export const MOVEMENT_ORIGIN_CHOICES = [
   { value: 'expense', label: 'Expense' },
 ] as const satisfies readonly { value: MovementOriginType; label: string }[]
 
-/** The label of an origin, the raw value when the backend grew one unknown here. */
-export function movementOriginLabel(origin: unknown): string {
-  const choice = MOVEMENT_ORIGIN_CHOICES.find((entry) => entry.value === origin)
-  return choice?.label ?? (typeof origin === 'string' ? origin : '')
-}
+/** The badge colour of an origin. */
+export const MOVEMENT_ORIGIN_BADGES = {
+  expense: 'info',
+} as const satisfies Record<MovementOriginType, BadgeSeverity>
 
 /** What GET /accounting/movements/{id}/ returns. */
 export type AccountMovementDetail = AccountMovementRow & {

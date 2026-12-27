@@ -5,7 +5,6 @@ import {
   expenseFormData,
   expensePaymentStatusLabel,
   expenseStatusLabel,
-  expenseStatusSeverity,
   expenseTypeLabel,
   expenseUploadFormData,
 } from './expenses'
@@ -77,15 +76,6 @@ describe('expenseStatusLabel', () => {
     expect(expenseStatusLabel('done')).toBe('Done')
     expect(expenseStatusLabel('archived')).toBe('archived')
     expect(expenseStatusLabel(undefined)).toBe('')
-  })
-})
-
-describe('expenseStatusSeverity', () => {
-  it('reads done green, cancelled red, anything else neutral', () => {
-    expect(expenseStatusSeverity('done')).toBe('success')
-    expect(expenseStatusSeverity('cancelled')).toBe('danger')
-    expect(expenseStatusSeverity('draft')).toBe('secondary')
-    expect(expenseStatusSeverity(null)).toBe('secondary')
   })
 })
 
