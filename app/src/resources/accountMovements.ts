@@ -52,6 +52,7 @@ export const ACCOUNT_MOVEMENT_LIST_FIELDS = [
   'amount',
   'category',
   'contact',
+  'origin_type',
 ] as const satisfies readonly (keyof AccountMovementRow)[]
 
 /** Fields the backend accepts in `?ordering=`. A relation is not one of them. */
@@ -140,6 +141,16 @@ export function groupAccountMovements(
  * The backend's `MovementOriginType`.
  */
 export type MovementOriginType = 'expense'
+
+export const MOVEMENT_ORIGIN_CHOICES = [
+  { value: 'expense', label: 'Expense' },
+] as const satisfies readonly { value: MovementOriginType; label: string }[]
+
+/** The label of an origin, the raw value when the backend grew one unknown here. */
+export function movementOriginLabel(origin: unknown): string {
+  const choice = MOVEMENT_ORIGIN_CHOICES.find((entry) => entry.value === origin)
+  return choice?.label ?? (typeof origin === 'string' ? origin : '')
+}
 
 /** What GET /accounting/movements/{id}/ returns. */
 export type AccountMovementDetail = AccountMovementRow & {

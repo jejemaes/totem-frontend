@@ -15,6 +15,7 @@
  */
 import Button from 'primevue/button'
 import Message from 'primevue/message'
+import Tag from 'primevue/tag'
 import { computed, ref, useTemplateRef } from 'vue'
 
 import { ApiError } from '@/api/client'
@@ -30,6 +31,7 @@ import {
   ACCOUNT_MOVEMENT_SORTABLE,
   deleteAccountMovement,
   listAccountMovements,
+  movementOriginLabel,
   type AccountMovementFilters,
   type AccountMovementRow,
 } from '@/resources/accountMovements'
@@ -171,6 +173,13 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
         <div class="amount" :class="`amount--${amountDirection(movement(row).amount)}`">
           {{ formatAmount(movement(row).amount) }}
         </div>
+      </template>
+    </Field>
+
+    <!-- Empty for a movement entered by hand: only a booked one has a badge. -->
+    <Field name="origin_type" label="Origin" :width="10">
+      <template #default="{ value }">
+        <Tag v-if="value" :value="movementOriginLabel(value)" severity="info" />
       </template>
     </Field>
 

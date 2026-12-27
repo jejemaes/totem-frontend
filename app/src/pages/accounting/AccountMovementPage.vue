@@ -7,7 +7,9 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { crumbState, type Crumb } from '@/components/breadcrumbs'
 import type { AccountMovementDetail } from '@/resources/accountMovements'
+import type { ExpenseRef } from '@/resources/expenses'
 import AccountMovementFormView from '@/views/accounting/AccountMovementFormView.vue'
 
 const route = useRoute()
@@ -37,6 +39,26 @@ function onSaved(movement: AccountMovementDetail, mode: 'create' | 'edit'): void
   })
 }
 
+/**
+ * The trail handed to the expense opened from this form: this account's
+ * movements -- with the query they came with -- then this movement.
+ */
+function crumbs(): Crumb[] {
+  return [
+    { label: 'Movements', to: router.resolve(listRoute.value).fullPath },
+    { label: title.value || 'Movement', to: route.fullPath },
+  ]
+}
+
+/** The query string is NOT carried: the expense form has no use for the list's. */
+function openExpense(expense: ExpenseRef): void {
+  void router.push({
+    name: 'accounting-expense-edit',
+    params: { id: expense.id },
+    state: crumbState(crumbs()),
+  })
+}
+
 function backToList(): void {
   void router.push(listRoute.value)
 }
@@ -56,6 +78,7 @@ function backToList(): void {
       @saved="onSaved"
       @cancel="backToList"
       @deleted="backToList"
+      @open-expense="openExpense"
       @title="title = $event"
     />
   </section>
