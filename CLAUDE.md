@@ -623,6 +623,9 @@ teach `<Form>` about layout.
 - `mode="selection"` adds checkboxes; `selection.ts` keeps a `Map` across pages and the ids come
   back through `v-model:selection` (plus `selection-rows`, to label m2m chips). `syncUrl` is
   ignored in that mode.
+- `selectable` adds the same checkbox column to a list still in display mode (`syncUrl` kept):
+  while a row is checked, the selection bar replaces the `#header` and runs the
+  `selection-actions` -- see *Record actions*. OFF by default.
 
 A cell is not a form widget: it edits nothing and gets the whole row, hence its own registry.
 `Cell.vue` owns the skeleton and the emptiness check (`isBlankCell` -- `false` and `0` are
