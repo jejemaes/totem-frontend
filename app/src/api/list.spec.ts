@@ -133,7 +133,7 @@ describe('readListQuery', () => {
       page: 1,
       pageSize: undefined,
       sortField: null,
-      sortOrder: 1,
+      sortOrder: undefined,
       filters: {},
     })
   })
@@ -141,6 +141,13 @@ describe('readListQuery', () => {
   it('ignores a sort on a column the backend does not accept', () => {
     // A stale link naming `roles` must not turn into a 422.
     expect(readListQuery({ ordering: 'roles' }, sortable).sortField).toBeNull()
+  })
+
+  it('restores no direction without a column, so the default one wins', () => {
+    // `?? options.sortOrder` behind it: a list declared newest-first stays so.
+    expect(readListQuery({}).sortOrder).toBeUndefined()
+    expect(readListQuery({ ordering: '-roles' }, sortable).sortOrder).toBeUndefined()
+    expect(readListQuery({ ordering: 'email' }, sortable).sortOrder).toBe(1)
   })
 
   it('clamps hostile values instead of forwarding them', () => {
