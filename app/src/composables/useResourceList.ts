@@ -288,7 +288,7 @@ export function useResourceList<T, F extends ListFilters>(
         pageSize.value = theirs.pageSize ?? defaultPageSize
         first.value = (theirs.page - 1) * pageSize.value
         sortField.value = theirs.sortField ?? options.sortField ?? null
-        sortOrder.value = theirs.sortOrder
+        sortOrder.value = theirs.sortOrder ?? options.sortOrder ?? 1
         for (const key of filterKeys) {
           ;(filters as ListFilters)[key] = theirs.filters[key] ?? ''
         }

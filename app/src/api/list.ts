@@ -234,7 +234,13 @@ export interface RestoredListQuery {
   page: number
   pageSize?: number
   sortField: string | null
-  sortOrder: 1 | -1
+  /**
+   * ABSENT when `sortField` is null: a direction belongs to the column the URL
+   * named, and with no usable one the caller's default direction must win. A
+   * `1` here would turn every list declared newest-first (`sort-order="-1"`)
+   * oldest-first on arrival, the `??` behind it never reached.
+   */
+  sortOrder?: 1 | -1
   /** Everything that is not a listQueryKey, treated as a filter. */
   filters: Record<string, string>
 }
@@ -266,7 +272,7 @@ export function readListQuery(q: QueryLike, sortable?: readonly string[]): Resto
     pageSize:
       Number.isFinite(size) && size >= 1 ? Math.min(Math.floor(size), MAX_PAGE_SIZE) : undefined,
     sortField: field && known ? field : null,
-    sortOrder: ordering.startsWith('-') ? -1 : 1,
+    sortOrder: field && known ? (ordering.startsWith('-') ? -1 : 1) : undefined,
     filters,
   }
 }
