@@ -13,7 +13,11 @@
  * - ROW REORDERING, when the caller hands a `resequence` route;
  * - a SELECTION mode, checkboxes kept across pages, whose ids come back
  *   through `v-model:selection` -- the building block of a many-to-many picker
- *   in a Dialog.
+ *   in a Dialog;
+ * - `selectable`: the same checkboxes on a list still in display mode. While
+ *   any row is checked, the `#header` (the filter bar) gives way to a
+ *   <SelectionBar>: a counter that clears the selection, and a cog running
+ *   the `selection-actions` on it -- see actions/actions.ts.
  *
  * Like every view, it knows no route and no resource: `fetchPage` and
  * `resequence` are callbacks, so the layering rule holds and a Dialog can
@@ -22,6 +26,7 @@
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
+import Menu from 'primevue/menu'
 import Message from 'primevue/message'
 import Tooltip from 'primevue/tooltip'
 import {
@@ -37,6 +42,11 @@ import {
 
 import { ApiError } from '@/api/client'
 import { MAX_PAGE_SIZE, type ListFilters } from '@/api/list'
+import { can } from '@/auth/permissions'
+import type { SelectionAction, SelectionEntry } from '@/components/actions/actions'
+import SelectionBar from '@/components/actions/SelectionBar.vue'
+import { selectionFilter, selectionMenuItems } from '@/components/actions/selectionBar'
+import { useActionRunner } from '@/composables/useActionRunner'
 import { usePublishedRecordSet } from '@/composables/usePublishedRecordSet'
 import { useResourceList, type ListFetcher } from '@/composables/useResourceList'
 
@@ -88,7 +98,17 @@ const props = withDefaults(
         and never in selection mode: a Dialog does not own the host's URL. */
     syncUrl?: boolean
     mode?: 'display' | 'selection'
-    /** The selected ids, selection mode only. */
+    /**
+     * A checkbox at the start of each row in display mode, and the selection
+     * bar over the table while any is checked. OFF by default: a list with
+     * nothing to do with a selection must not offer one. Ignored in selection
+     * mode, which has its checkboxes already and whose selection is a VALUE,
+     * not something to act on.
+     */
+    selectable?: boolean
+    /** The cog of the selection bar: what can be run on the selected rows. */
+    selectionActions?: readonly SelectionEntry[]
+    /** The selected ids: selection mode, or `selectable`. */
     selection?: readonly (string | number)[]
     /** Where the column choice is kept. Absent: not kept at all. */
     storageKey?: string
@@ -130,6 +150,8 @@ const props = withDefaults(
     paginator: 'full',
     syncUrl: false,
     mode: 'display',
+    selectable: false,
+    selectionActions: () => [],
     selection: () => [],
     storageKey: undefined,
     resequence: undefined,
@@ -152,7 +174,8 @@ const emit = defineEmits<{
 defineSlots<{
   /** The <Field> declarations. */
   default?(): unknown
-  /** Above the table: the filter bar, typically. */
+  /** Above the table: the filter bar, typically. Replaced by the selection
+      bar while a `selectable` list has a selection. */
   header?(scope: { loading: boolean; reload: () => Promise<void> }): unknown
   /** The buttons of a row, in the last column. Display mode only. */
   actions?(scope: { row: R }): unknown
@@ -355,12 +378,54 @@ usePublishedRecordSet(props.syncUrl && props.mode === 'display', () =>
 
 const pageSelected = computed<R[]>(() => pageSelection(selected.value, rows.value))
 
+/** The checkbox column: selection mode, or a selectable list. */
+const checkable = computed(
+  () => props.mode === 'selection' || (props.selectable && props.mode === 'display'),
+)
+
+function setSelected(next: Selection<R>): void {
+  selected.value = next
+  emit('update:selection', selectedIds(next))
+  emit('selection-rows', selectedRows(next))
+}
+
 function onSelectionChange(checked: R[] | R | null): void {
   const checkedRows = Array.isArray(checked) ? checked : checked ? [checked] : []
-  selected.value = applyPageSelection(selected.value, rows.value, checkedRows)
-  emit('update:selection', selectedIds(selected.value))
-  emit('selection-rows', selectedRows(selected.value))
+  setSelected(applyPageSelection(selected.value, rows.value, checkedRows))
 }
+
+// ----------------------------------------------------------- selection bar
+
+/** The bar replaces the header from the first checked row to the last. */
+const barShown = computed(
+  () => props.selectable && props.mode === 'display' && selected.value.size > 0,
+)
+
+const runner = useActionRunner()
+const actionError = runner.error
+const running = runner.running
+
+/**
+ * On the WHOLE selection, other pages included: the counter said that many.
+ * Cleared once the run succeeds -- the set has been acted on, and its ids may
+ * no longer exist (a delete) or match what the user picked them for.
+ */
+async function runSelectionAction(action: SelectionAction): Promise<void> {
+  const outcome = await runner.execute(action, selectionFilter(selectedIds(selected.value)))
+  if (outcome.status !== 'done') return
+  setSelected(new Map())
+  if (action.reload) void list.reload()
+}
+
+/** Outside the DataTable, like the ColumnMenu: the bar is in its `#header`,
+    remounted on every table render, and would close a Menu of its own. */
+const selectionMenu = ref<InstanceType<typeof Menu> | null>(null)
+
+const selectionItems = computed(() =>
+  selectionMenuItems(props.selectionActions, can, running.value !== null, (action) => {
+    void runSelectionAction(action)
+  }),
+)
 
 // ---------------------------------------------------------------- paginator
 
@@ -398,6 +463,11 @@ defineExpose({ reload: list.reload, reset: list.reset })
 
     <Message v-if="reorderError" severity="error" :closable="false">{{ reorderError }}</Message>
 
+    <!-- A refused selection action: closable, the rows behind it are still valid. -->
+    <Message v-if="actionError" severity="error" closable @close="actionError = null">
+      {{ actionError }}
+    </Message>
+
     <DataTable
       lazy
       row-hover
@@ -415,14 +485,22 @@ defineExpose({ reload: list.reload, reset: list.reset })
       :sort-order="sortOrder"
       :paginator-template="paginatorTemplate"
       current-page-report-template="{first}–{last} of {totalRecords}"
-      :selection="mode === 'selection' ? pageSelected : undefined"
+      :selection="checkable ? pageSelected : undefined"
       @update:selection="onSelectionChange"
       @page="list.onPage"
       @sort="list.onSort"
       @row-reorder="onRowReorder"
     >
-      <template v-if="$slots.header" #header>
-        <slot name="header" :loading="loading" :reload="list.reload" />
+      <template v-if="$slots.header || barShown" #header>
+        <SelectionBar
+          v-if="barShown"
+          :count="selected.size"
+          :actions="selectionItems.length > 0"
+          :busy="running !== null"
+          @clear="setSelected(new Map())"
+          @menu="selectionMenu?.toggle($event)"
+        />
+        <slot v-else name="header" :loading="loading" :reload="list.reload" />
       </template>
 
       <template #empty>
@@ -436,7 +514,7 @@ defineExpose({ reload: list.reload, reset: list.reset })
            REMOUNTED whenever a column is ticked in before it -- closing the
            cog's menu under the user's click. -->
       <Column
-        v-if="mode === 'selection'"
+        v-if="checkable"
         column-key="__selection"
         selection-mode="multiple"
         style="width: 3rem"
@@ -505,6 +583,8 @@ defineExpose({ reload: list.reload, reset: list.reset })
       @move="(from, to) => savePrefs(moveColumn(columnState, from, to))"
       @reset="savePrefs(null)"
     />
+
+    <Menu v-if="selectable" ref="selectionMenu" :model="selectionItems" popup />
   </div>
 </template>
 

@@ -12,6 +12,11 @@
  *
  * The number is fetched even when its column is unticked (`extra-fields`):
  * the delete confirmation quotes it.
+ *
+ * The rows are `selectable`: Confirm and Reset to draft run on the selection,
+ * the routes taking a filter already. Offered whatever the statuses picked --
+ * a selection action has no `condition` -- and refused as a whole by the
+ * backend when one expense cannot go: the 422 names it in ListView's banner.
  */
 import Button from 'primevue/button'
 import Message from 'primevue/message'
@@ -20,6 +25,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 
 import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
+import type { SelectionEntry } from '@/components/actions/actions'
 import type { FilterFields } from '@/components/filters/filters'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import DeleteButton from '@/components/list/DeleteButton.vue'
@@ -48,6 +54,8 @@ import {
   expenseTypeLabel,
   listExpenses,
   searchExpenses,
+  confirmExpenses,
+  resetExpenses,
   type ExpenseFilters,
   type ExpenseRow,
 } from '@/resources/expenses'
@@ -185,6 +193,30 @@ function expense(row: ListRow): ExpenseRow {
 /** Each amount is written in its own row's currency. */
 const MONETARY = { currencyField: 'currency_code' }
 
+/** Both reload: the statuses (and the due amounts) of the page change. */
+const SELECTION_ACTIONS: SelectionEntry[] = [
+  {
+    key: 'confirm',
+    label: 'Confirm',
+    icon: 'pi pi-check',
+    permission: 'totem.expense.update',
+    reload: true,
+    run: (filter) => confirmExpenses(filter),
+  },
+  {
+    key: 'reset',
+    label: 'Reset to draft',
+    icon: 'pi pi-undo',
+    permission: 'totem.expense.update',
+    confirm: {
+      header: 'Reset these expenses to draft?',
+      message: 'Their movements are deleted. Refused while one still has payments.',
+    },
+    reload: true,
+    run: (filter) => resetExpenses(filter),
+  },
+]
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 const deleteError = ref<string | null>(null)
@@ -223,6 +255,8 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     :sync-url="syncUrl"
     storage-key="expenses"
     :extra-fields="['number']"
+    selectable
+    :selection-actions="SELECTION_ACTIONS"
     @loaded="emit('loaded', $event)"
   >
     <template #header="{ loading, reload }">

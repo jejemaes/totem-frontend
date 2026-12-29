@@ -14,6 +14,7 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import { ref } from 'vue'
 
 import type { ListQuery, Page } from '@/api/list'
+import type { SelectionEntry } from '@/components/actions/actions'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { FilterFields } from '@/components/filters/filters'
 import Field from '@/components/list/Field.vue'
@@ -150,10 +151,38 @@ const { filters, setFilters, updateFilters, activeFilters } = useFilter<DemoFilt
 
 const SORTABLE = ['name', 'code', 'quantity', 'amount', 'due_date', 'status'] as const
 
-const mode = ref<'display' | 'selection'>('display')
+/** `selectable` is display mode with checkboxes and the selection bar. */
+const mode = ref<'display' | 'selectable' | 'selection'>('display')
 const selection = ref<string[]>(['row-2', 'row-15'])
 const selectedNames = ref<string[]>([])
 const opened = ref<string | null>(null)
+
+/** Handed the FILTER, never the rows: the ids, other pages included. */
+const SELECTION_ACTIONS: SelectionEntry[] = [
+  {
+    key: 'archive',
+    label: 'Archive',
+    icon: 'pi pi-inbox',
+    confirm: { header: 'Archive these kiosks?', message: 'Their status becomes "archived".' },
+    reload: true,
+    run: ({ id }) =>
+      new Promise<void>((resolve) =>
+        setTimeout(() => {
+          TABLE.value = TABLE.value.map((row) =>
+            id.includes(row.id) ? { ...row, status: 'archived' } : row,
+          )
+          opened.value = `Archive ${id.join(', ')}`
+          resolve()
+        }, 400),
+      ),
+  },
+  {
+    key: 'refused',
+    label: 'Fail on purpose',
+    icon: 'pi pi-ban',
+    run: () => Promise.reject(new Error('The demo store refused this action.')),
+  },
+]
 </script>
 
 <template>
@@ -161,7 +190,7 @@ const opened = ref<string | null>(null)
     <div class="list-demo__controls">
       <SelectButton
         v-model="mode"
-        :options="['display', 'selection']"
+        :options="['display', 'selectable', 'selection']"
         :allow-empty="false"
         aria-label="Mode"
       />
@@ -180,7 +209,9 @@ const opened = ref<string | null>(null)
       :filters="filters"
       sort-field="name"
       :sortable="SORTABLE"
-      :mode="mode"
+      :mode="mode === 'selection' ? 'selection' : 'display'"
+      :selectable="mode === 'selectable'"
+      :selection-actions="SELECTION_ACTIONS"
       storage-key="form-demo"
       empty-text="No kiosk matches."
       @selection-rows="selectedNames = $event.map((row) => row.name)"
@@ -232,7 +263,7 @@ const opened = ref<string | null>(null)
       Selected ids: {{ selection.join(', ') || 'none' }}
       — labelled so far: {{ selectedNames.join(', ') || 'none' }}
     </p>
-    <p v-else class="note">Last pencil: {{ opened ?? 'none' }}</p>
+    <p v-else class="note">Last pencil or action: {{ opened ?? 'none' }}</p>
 
     <h3>The last query</h3>
     <pre class="preview">{{ lastQuery }}</pre>

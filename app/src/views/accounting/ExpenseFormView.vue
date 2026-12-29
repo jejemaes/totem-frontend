@@ -321,7 +321,7 @@ const ACTIONS: RecordAction<ExpenseDetail>[] = [
     permission: 'totem.expense.update',
     condition: (expense) => expense.status === 'draft',
     run: async ([expense]) => {
-      await confirmExpenses([expense.id])
+      await confirmExpenses({ id: [expense.id] })
       return fetchExpense(expense.id)
     },
   },
@@ -337,7 +337,7 @@ const ACTIONS: RecordAction<ExpenseDetail>[] = [
       message: 'Its movement is deleted. Refused while it still has payments.',
     },
     run: async ([expense]) => {
-      await resetExpenses([expense.id])
+      await resetExpenses({ id: [expense.id] })
       return fetchExpense(expense.id)
     },
   },

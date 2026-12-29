@@ -26,6 +26,7 @@
  */
 
 import { apiDelete, apiFetch, fetchDefaultValues, patchJson, postJson } from '@/api/client'
+import { bodyFilters } from '@/api/groupBy'
 import {
   fetchAllPages,
   fetchDisplayNames,
@@ -389,29 +390,32 @@ export function deleteExpense(id: string): Promise<void> {
 // ------------------------------------------------------------- status
 
 /**
- * The body of a status action is the LIST's filters, flat -- `id` being the
- * selection, comma-joined like in a query string. Never empty: the backend
- * refuses a selection without a filter, which would be every expense.
+ * The body of a status action is the LIST's filters, flat -- the backend reads
+ * `ExpenseFilterSchema` -- a list's selection being `{ id: [...] }` (a
+ * `SelectionFilter`). Through `bodyFilters`, so a multi-valued one stays a JSON
+ * list. Never empty: the backend refuses a selection without a filter, which
+ * would be every expense.
  */
-function statusBody(ids: string[]): { id: string } {
-  return { id: ids.join(',') }
+function statusBody(filters: ExpenseFilters): Record<string, string | string[]> {
+  return bodyFilters(filters)
 }
 
 /**
- * Draft -> done, booking the movement of each. All or nothing: a 422 keyed by
- * the expense refused -- not a draft, or missing a name, a date, a contact, an
- * account or a subtotal. Answers 204: read the expense again for its status.
+ * Draft -> done, booking the movement of each expense the filters match. All
+ * or nothing: a 422 keyed by the expense refused -- not a draft, or missing a
+ * name, a date, a contact, an account or a subtotal. Answers 204: read the
+ * expense again for its status.
  */
-export function confirmExpenses(ids: string[]): Promise<void> {
-  return postJson<void>(`${PATH}confirm/`, statusBody(ids))
+export function confirmExpenses(filters: ExpenseFilters): Promise<void> {
+  return postJson<void>(`${PATH}confirm/`, statusBody(filters))
 }
 
 /**
  * Done -> draft, deleting the movement. Refused while a payment is not
  * cancelled: once a draft, its amount could drop under what was paid.
  */
-export function resetExpenses(ids: string[]): Promise<void> {
-  return postJson<void>(`${PATH}reset/`, statusBody(ids))
+export function resetExpenses(filters: ExpenseFilters): Promise<void> {
+  return postJson<void>(`${PATH}reset/`, statusBody(filters))
 }
 
 // ------------------------------------------------------------- payments
