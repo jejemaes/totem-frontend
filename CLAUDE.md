@@ -413,8 +413,8 @@ the buttons (submit is `:disabled="!isNew && !dirty"`). Fields declare themselve
 ### Record actions
 
 `components/actions/actions.ts` declares an action ONCE for every container acting on records:
-a card's "⋮" menu (`menu`), the column of buttons beside a form (`<FormView :actions>`), and --
-not built yet -- a bar over a list's selection. A `RecordAction<R>` has a `key`, `label`, `icon`
+a card's "⋮" menu (`menu`) and the column of buttons beside a form (`<FormView :actions>`). A
+`RecordAction<R>` has a `key`, `label`, `icon`
 (`pi pi-…`), `severity`, `permission`, `condition(record)`, `confirm` (`{header, message}`),
 `multi`, `reload` and `run(records)`. `visibleActions` decides what shows.
 
@@ -438,6 +438,18 @@ not built yet -- a bar over a list's selection. A `RecordAction<R>` has a `key`,
   `run` are declared as METHODS, whose parameters TypeScript checks bivariantly.
 - An action whose work is a Dialog only EMITS, and the page framing the view opens the Dialog:
   `UserFormView`'s "Change password" (`@change-password` on `UserPage`) is the model.
+
+**Selection actions** are the other kind: `SelectionAction`, the cog of the bar a `selectable`
+`<ListView>` / `<CardView>` draws IN PLACE OF its `#header` (the filter bar) while anything is
+checked -- `components/actions/SelectionBar.vue`: a counter whose ✕ clears the selection, and the
+cog. Passed as `:selection-actions` (`SelectionEntry[]`, separators allowed). Its `run` is handed
+a FILTER, `SelectionFilter = { id: string[] }` -- EVERY selected id, other pages included --
+never records: the records of a page never shown were never loaded. Hence no `condition` (the
+backend refuses the set, the 422 lands in the view's banner) and no answered record; `permission`,
+`confirm` and `reload` as above. The filter is what the backend's bulk routes take
+(`POST /expenses/confirm/` reads `ExpenseFilterSchema`): send it through `bodyFilters`. The
+selection is cleared after a successful run. The menu's `<Menu>` lives in the view, never in the
+bar: in a `<ListView>` the bar sits in the DataTable's `#header`, remounted on every render.
 
 ### Previous / next on a form opened from a list
 
@@ -646,7 +658,9 @@ reusable specific one goes in `list/widgets/` (none yet, the folder does not exi
   So a `<Field>` behind a `v-if` on the record, and any key a slot reads itself
   (`data.state`), go in `extra-fields`; in dev the former warns once.
 - **The checkbox and the "⋮" sit over the cover** when the view gives a `#cover`, around the
-  title otherwise -- one `CardControls.vue` drawn in either spot.
+  title otherwise -- one `CardControls.vue` drawn in either spot. The checkbox is drawn in
+  `mode="selection"` (a click toggles the card) and on a `selectable` grid (a click still opens
+  it, and the selection bar replaces the `#header` -- see *Record actions*).
 - **`menu`** is an `ActionEntry[]` -- record actions, see *Record actions* -- plus
   `{ separator: true }`: one popup `<Menu>` for every card, built per record by `cardMenuItems`
   over `visibleActions`, which also drops orphaned separators. A card whose entries are all
@@ -819,6 +833,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | `Breadcrumbs.vue`              | `breadcrumbs.ts`        |
 | `CardView.vue`                 | `card/cardView.ts`      |
 | every record action            | `actions/actions.ts`, `composables/useActionRunner.ts` |
+| `SelectionBar.vue`             | `actions/selectionBar.ts` |
 | every card field               | `card/fields/cardFields.ts` (+ `list/fields/cells.ts`) |
 
 Follow that split for anything new: if a bug would stay invisible until a user hits it, its logic

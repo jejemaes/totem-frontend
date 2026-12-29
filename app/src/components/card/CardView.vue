@@ -20,7 +20,11 @@
  *   its buttons, links or checkbox (`isInteractiveTarget`);
  * - `mode="selection"`: a checkbox per card, kept across pages by
  *   list/selection.ts, ids out through `v-model:selection` -- the contract of
- *   ListView's own selection mode, so a caller can switch between the two.
+ *   ListView's own selection mode, so a caller can switch between the two;
+ * - `selectable`: the same checkbox, top left, on a grid still in display
+ *   mode -- a click still opens the record. While anything is selected, the
+ *   `#header` (the filter bar) gives way to a <SelectionBar>: a counter that
+ *   clears the selection, and a cog running the `selection-actions` on it.
  *
  * HOW `?fields=` IS KNOWN. A card <Field> renders inside a per-record slot, so
  * it only exists once there is a record -- and the request needs its key
@@ -45,7 +49,14 @@ import { computed, onMounted, onScopeDispose, provide, ref, shallowRef, watch } 
 
 import type { ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
-import type { ActionEntry, RecordAction } from '@/components/actions/actions'
+import type {
+  ActionEntry,
+  RecordAction,
+  SelectionAction,
+  SelectionEntry,
+} from '@/components/actions/actions'
+import SelectionBar from '@/components/actions/SelectionBar.vue'
+import { selectionFilter, selectionMenuItems } from '@/components/actions/selectionBar'
 import { createDelayedFlag } from '@/components/list/delayedFlag'
 import type { ListRow } from '@/components/list/fields/types'
 import {
@@ -91,7 +102,17 @@ const props = withDefaults(
         never in selection mode: a Dialog does not own the host's URL. */
     syncUrl?: boolean
     mode?: 'display' | 'selection'
-    /** The selected ids, selection mode only. */
+    /**
+     * A checkbox on each card in display mode, and the selection bar over the
+     * grid while anything is checked. OFF by default: a grid with nothing to
+     * do with a selection must not offer one. Ignored in selection mode,
+     * which has its checkboxes already and whose selection is a VALUE, not
+     * something to act on.
+     */
+    selectable?: boolean
+    /** The cog of the selection bar: what can be run on the selected records. */
+    selectionActions?: readonly SelectionEntry[]
+    /** The selected ids: selection mode, or `selectable`. */
     selection?: readonly (string | number)[]
     /** The "⋮" menu of each card. Absent or empty: no button at all. */
     menu?: readonly ActionEntry<R>[]
@@ -118,6 +139,8 @@ const props = withDefaults(
     paginator: 'full',
     syncUrl: false,
     mode: 'display',
+    selectable: false,
+    selectionActions: () => [],
     selection: () => [],
     menu: () => [],
     extraFields: () => [],
@@ -135,7 +158,8 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
-  /** Above the grid: the filter bar, typically. */
+  /** Above the grid: the filter bar, typically. Replaced by the selection
+      bar while a `selectable` grid has a selection. */
   header?(scope: { loading: boolean; reload: () => Promise<void> }): unknown
   /** The top of the card, edge to edge: an image. PrimeVue's own `header`. */
   cover?(scope: { data: R }): unknown
@@ -174,6 +198,8 @@ provide(CARD_CONTEXT, {
 // --------------------------------------------------------------------- data
 
 const selecting = computed(() => props.mode === 'selection')
+/** A checkbox per card: selection mode, or a selectable grid. */
+const checkable = computed(() => selecting.value || props.selectable)
 
 const list = useResourceList<R, F>({
   fetchPage: props.fetchPage,
@@ -242,14 +268,18 @@ function isSelected(record: R): boolean {
   return selected.value.has(rowKey(record))
 }
 
+function setSelected(next: Selection<R>): void {
+  selected.value = next
+  emit('update:selection', selectedIds(next))
+  emit('selection-rows', selectedRows(next))
+}
+
 function toggleSelected(record: R): void {
   const onPage = pageSelection(selected.value, rows.value)
   const checked = isSelected(record)
     ? onPage.filter((row) => rowKey(row) !== rowKey(record))
     : [...onPage, record]
-  selected.value = applyPageSelection(selected.value, rows.value, checked)
-  emit('update:selection', selectedIds(selected.value))
-  emit('selection-rows', selectedRows(selected.value))
+  setSelected(applyPageSelection(selected.value, rows.value, checked))
 }
 
 // ------------------------------------------------------------- click, menu
@@ -272,12 +302,38 @@ function onKeydown(record: R, event: KeyboardEvent): void {
 
 const runner = useActionRunner()
 const actionError = runner.error
+const running = runner.running
 
 /** A card has no form to re-seed: an answered record means a reload too. */
 async function runAction(action: RecordAction<R>, record: R): Promise<void> {
   const outcome = await runner.execute(action, [record])
   if (outcome.status === 'done' && (action.reload || outcome.result)) void list.reload()
 }
+
+// ----------------------------------------------------------- selection bar
+
+/** The bar replaces the header from the first checked card to the last. */
+const barShown = computed(() => props.selectable && !selecting.value && selected.value.size > 0)
+
+/**
+ * On the WHOLE selection, other pages included: the counter said that many.
+ * Cleared once the run succeeds -- the set has been acted on, and its ids may
+ * no longer exist (a delete) or match what the user picked them for.
+ */
+async function runSelectionAction(action: SelectionAction): Promise<void> {
+  const outcome = await runner.execute(action, selectionFilter(selectedIds(selected.value)))
+  if (outcome.status !== 'done') return
+  setSelected(new Map())
+  if (action.reload) void list.reload()
+}
+
+const selectionMenuRef = ref<InstanceType<typeof Menu> | null>(null)
+
+const selectionItems = computed(() =>
+  selectionMenuItems(props.selectionActions, can, running.value !== null, (action) => {
+    void runSelectionAction(action)
+  }),
+)
 
 const menuRef = ref<InstanceType<typeof Menu> | null>(null)
 const menuItems = shallowRef<MenuItem[]>([])
@@ -301,7 +357,15 @@ defineExpose({ reload: list.reload, reset: list.reset })
 
 <template>
   <div class="card-view">
-    <slot name="header" :loading="loading" :reload="list.reload" />
+    <SelectionBar
+      v-if="barShown"
+      :count="selected.size"
+      :actions="selectionItems.length > 0"
+      :busy="running !== null"
+      @clear="setSelected(new Map())"
+      @menu="selectionMenuRef?.toggle($event)"
+    />
+    <slot v-else name="header" :loading="loading" :reload="list.reload" />
 
     <Message v-if="error" severity="error" :closable="false">
       <div class="card-view__error">
@@ -327,7 +391,7 @@ defineExpose({ reload: list.reload, reset: list.reset })
           class="card-view__card"
           :class="{
             'card-view__card--clickable': clickable && !isInitialLoad,
-            'card-view__card--selected': selecting && isSelected(record),
+            'card-view__card--selected': checkable && isSelected(record),
           }"
           :role="clickable && !isInitialLoad ? 'button' : undefined"
           :tabindex="clickable && !isInitialLoad ? 0 : undefined"
@@ -343,7 +407,7 @@ defineExpose({ reload: list.reload, reset: list.reset })
               <slot name="cover" :data="record" />
               <CardControls
                 overlay
-                :selectable="selecting && !isInitialLoad"
+                :selectable="checkable && !isInitialLoad"
                 :selected="isSelected(record)"
                 :menu="Boolean(menus.get(rowKey(record))?.length)"
                 @toggle="toggleSelected(record)"
@@ -355,7 +419,7 @@ defineExpose({ reload: list.reload, reset: list.reset })
             <slot v-if="$slots.cover" name="title" :data="record" />
             <CardControls
               v-else
-              :selectable="selecting && !isInitialLoad"
+              :selectable="checkable && !isInitialLoad"
               :selected="isSelected(record)"
               :menu="Boolean(menus.get(rowKey(record))?.length)"
               @toggle="toggleSelected(record)"
@@ -397,6 +461,7 @@ defineExpose({ reload: list.reload, reset: list.reset })
     <!-- ONE popup for every card, filled on open: a Menu per card would mount
          a dozen overlays nobody opens. -->
     <Menu v-if="menu.length" ref="menuRef" :model="menuItems" popup />
+    <Menu v-if="selectable" ref="selectionMenuRef" :model="selectionItems" popup />
   </div>
 </template>
 

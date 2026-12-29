@@ -1,0 +1,73 @@
+<script setup lang="ts">
+/*
+ * What a list or a card grid shows IN PLACE OF its filter bar while records
+ * are selected: a counter, whose cross clears the selection, and a cog opening
+ * the view's selection actions.
+ *
+ * In place of, and not beside: with a selection on screen, a filter change
+ * would leave selected records the user can no longer see, and an action would
+ * then run on records the screen does not show. Hiding the filters while
+ * something is selected keeps what is acted on and what is shown the same.
+ *
+ * Props in, events out: the selection belongs to the view, and so does the
+ * cog's popup <Menu>. A <ListView> draws this bar in the DataTable's `#header`,
+ * which PrimeVue REMOUNTS on every table render (see ColumnMenu) -- a Menu
+ * living here would close under the user's click.
+ */
+import Button from 'primevue/button'
+import { computed } from 'vue'
+
+import { selectionLabel } from './selectionBar'
+
+const props = defineProps<{
+  count: number
+  /** Draw the cog: at least one action the user may run. */
+  actions: boolean
+  /** An action is running: the cog spins. */
+  busy: boolean
+}>()
+
+const emit = defineEmits<{
+  clear: []
+  menu: [event: Event]
+}>()
+
+const label = computed(() => selectionLabel(props.count))
+</script>
+
+<template>
+  <div class="selection-bar">
+    <Button
+      type="button"
+      :label="label"
+      icon="pi pi-times"
+      icon-pos="right"
+      severity="secondary"
+      outlined
+      :aria-label="`${label} — clear the selection`"
+      @click="emit('clear')"
+    />
+    <Button
+      v-if="actions"
+      type="button"
+      label="Actions"
+      icon="pi pi-cog"
+      severity="secondary"
+      outlined
+      aria-haspopup="true"
+      :loading="busy"
+      @click="emit('menu', $event)"
+    />
+  </div>
+</template>
+
+<style scoped>
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  /* The height of the filter bar it replaces -- a search input -- so the
+     table or the grid below does not jump when the first box is ticked. */
+  min-height: 2.5rem;
+}
+</style>

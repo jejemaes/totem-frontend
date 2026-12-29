@@ -138,6 +138,18 @@ describe('useActionRunner', () => {
     expect(await outcome).toEqual({ status: 'skipped' })
   })
 
+  it('hands a selection action its filter as is', async () => {
+    const run = vi.fn()
+    const { runner } = mount()
+    const filter = { id: ['1', '2'] }
+
+    expect(await runner.execute({ key: 'export', label: 'Export', run }, filter)).toEqual({
+      status: 'done',
+      result: undefined,
+    })
+    expect(run).toHaveBeenCalledWith(filter)
+  })
+
   it('runs nothing on an empty set', async () => {
     const run = vi.fn()
     const { runner } = mount()
