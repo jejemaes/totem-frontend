@@ -19,11 +19,20 @@ import {
   type DocumentTagCategoryUpdatePayload,
 } from '@/resources/documentTagCategories'
 
+import DocumentTagListView from './DocumentTagListView.vue'
+
 /*
  * The tag category form, for both creating and editing, and with NO router --
  * ContactTagFormView's twin: a name and a colour. The colour is the one every
- * tag of the category is painted with. The tags themselves are edited from
- * the categories tree, not here.
+ * tag of the category is painted with.
+ *
+ * Under the fields, the category's TAGS: the same DocumentTagListView a row of
+ * the categories tree expands into, adding and editing in its own Dialog. It
+ * is absent on a create -- a tag needs its category's id, which a draft does
+ * not have yet; the page's redirect to the edit route after the first save is
+ * what brings the list in. A tag is saved by its own request, never by this
+ * form's Save, so the list is neither part of the draft nor disabled while it
+ * is dirty: nothing it writes touches the category.
  */
 const props = defineProps<{
   /** `null` creates. A prop rather than the route param, so a modal can drive it. */
@@ -118,5 +127,24 @@ const title = computed(() =>
       :options="{ max: MAX_COLOR_INDEX }"
       help="Every tag of the category is painted with it."
     />
+
+    <section v-if="!isNew && id" class="category-form__tags">
+      <h3 class="category-form__tags-title">Tags</h3>
+      <DocumentTagListView :category-id="id" />
+    </section>
   </FormView>
 </template>
+
+<style scoped>
+.category-form__tags {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.category-form__tags-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+</style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /*
- * The tags of ONE category: what a row of the categories tree expands into.
+ * The tags of ONE category: what a row of the categories tree expands into,
+ * and what the category's own form shows under its fields.
  *
  * Paged, AND reorderable by drag on any page: the backend's resequence route
  * takes the page's offset with its ids (`{ids, offset}`), so ListView's
