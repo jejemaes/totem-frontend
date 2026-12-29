@@ -124,6 +124,17 @@ export interface FilterField {
   allowNull?: boolean
   /** The label of that entry, in the screen's own words ("Uncategorized"). */
   nullLabel?: string
+  /**
+   * Set by a control OUTSIDE the filter bar -- the folder tree beside the
+   * documents -- and so absent from the dialog, from the badge, and left alone
+   * by the dialog's Apply and Clear. OFF by default.
+   *
+   * Still a declared filter, and not a prop of the view: that is what keeps it
+   * in the URL with the page and the ordering, written by the list's one
+   * `router.replace`, so a link or an F5 restores it. A prop would be a second
+   * source of truth the query string knows nothing about.
+   */
+  invisible?: boolean
 }
 
 /**
@@ -412,7 +423,9 @@ export function activeFilterEntries(
 ): ActiveFilter[] {
   const active: ActiveFilter[] = []
   for (const [name, field] of Object.entries(fields)) {
-    if (name === skip) continue
+    // An invisible filter is shown by its own control: counted here, the badge
+    // would point at a dialog that does not hold it.
+    if (name === skip || field.invisible) continue
     const value = parseFilterValue(field, values[name])
     if (!isFilterActive(value)) continue
     active.push({ name, label: field.label, value, display: filterDisplay(field, value) })
@@ -433,7 +446,24 @@ export function dialogFilterEntries(
   fields: FilterFields,
   searchKey: string,
 ): [name: string, field: FilterField][] {
-  return Object.entries(fields).filter(([name]) => name !== searchKey)
+  return Object.entries(fields).filter(([name, field]) => name !== searchKey && !field.invisible)
+}
+
+/**
+ * What the dialog's Clear keeps: the search and every invisible filter. Each is
+ * owned by a control outside the dialog, and a Clear emptying it would undo a
+ * choice the user cannot see being undone -- the folder they are in.
+ */
+export function keptFilterValues(
+  fields: FilterFields,
+  values: Record<string, FilterValueInput>,
+  searchKey: string,
+): Record<string, FilterValueInput> {
+  const kept: Record<string, FilterValueInput> = {}
+  for (const [name, field] of Object.entries(fields)) {
+    if (name === searchKey || field.invisible) kept[name] = values[name]
+  }
+  return kept
 }
 
 // ------------------------------------------------------------ widget options

@@ -17,6 +17,7 @@ import {
   filterFormData,
   filterWidget,
   filterWidgetOptions,
+  keptFilterValues,
   type ActiveFilter,
   type FilterFields,
   type FilterValues,
@@ -133,9 +134,15 @@ const clearable = computed(
   () => activeFilterEntries(props.fields, draft.value, props.searchKey).length > 0,
 )
 
-/** Empties the dialog's own fields. Applied on Apply, like any other edit. */
+/**
+ * Empties the dialog's own fields -- not the search, nor an invisible filter,
+ * which the dialog does not show. Applied on Apply, like any other edit.
+ */
 function clear(): void {
-  draft.value = filterFormData(props.fields, { [props.searchKey]: draft.value[props.searchKey] })
+  draft.value = filterFormData(
+    props.fields,
+    keptFilterValues(props.fields, draft.value, props.searchKey),
+  )
 }
 
 function apply(values: FormData): void {

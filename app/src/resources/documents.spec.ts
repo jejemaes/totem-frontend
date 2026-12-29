@@ -47,6 +47,13 @@ describe('documentUploadFormData', () => {
     expect(body.has('contact')).toBe(false)
     expect(body.getAll('tags')).toEqual(['t1', 't2'])
   })
+
+  it('files the batch in the folder given, and in none without one', () => {
+    const filed = documentUploadFormData({ folder: 'f1' }, [new Blob(['a'])])
+    expect(filed.get('folder')).toBe('f1')
+    const loose = documentUploadFormData({ folder: null }, [new Blob(['a'])])
+    expect(loose.has('folder')).toBe(false)
+  })
 })
 
 describe('withCategoryColor', () => {

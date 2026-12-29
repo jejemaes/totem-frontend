@@ -16,7 +16,7 @@ import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
+import { useFilter, type RecordFilters } from '@/composables/useFilter'
 import { displayContact } from '@/resources/contacts'
 import {
   deleteDocument,
@@ -29,12 +29,20 @@ import {
 import { displayUser } from '@/resources/users'
 
 import { DOCUMENT_FILTER_FIELDS } from './documentFilters'
+import { startDocumentDrag } from './documentFolderTree'
 
 const props = withDefaults(
   defineProps<{
     /** Mirror page, sort and filters in the query string. ONLY the routed page sets it. */
     syncUrl?: boolean
     pageSize?: number
+    /**
+     * A filter set owned by the CALLER -- the file manager, whose folder panel
+     * writes its invisible keys. Without it the view makes its own.
+     */
+    filter?: RecordFilters<DocumentFilters>
+    /** Each document can be dragged onto a folder of the panel. OFF by default. */
+    draggable?: boolean
   }>(),
   { syncUrl: false, pageSize: 10 },
 )
@@ -50,11 +58,14 @@ const emit = defineEmits<{
 const canUpdate = computed(() => can('totem.document.update'))
 const canDelete = computed(() => can('totem.document.delete'))
 
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<DocumentFilters>(
-  DOCUMENT_FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
-  { syncUrl: props.syncUrl },
-)
+// Read once: a filter set is the state of a list, not something to swap under it.
+const { filters, setFilters, updateFilters, activeFilters } =
+  props.filter ??
+  useFilter<DocumentFilters>(
+    DOCUMENT_FILTER_FIELDS,
+    // EXPLICIT: useFilter reads the URL by default.
+    { syncUrl: props.syncUrl },
+  )
 
 /** A <Field> slot is handed a generic row: the helpers below want a document. */
 function document(row: ListRow): DocumentRow {
@@ -125,7 +136,12 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       <!-- The icon reads the type and the mimetype, hence `fields`. -->
       <Field name="name" label="Name" sortable :fields="['name', 'document_type', 'mimetype']">
         <template #default="{ row }">
-          <div class="document-cell">
+          <div
+            class="document-cell"
+            :class="{ 'document-cell--draggable': draggable }"
+            :draggable="draggable ? 'true' : undefined"
+            @dragstart="draggable && startDocumentDrag($event, [document(row).id])"
+          >
             <i :class="documentIcon(document(row))" class="document-cell__icon" />
             <span class="document-cell__name">{{ document(row).name }}</span>
           </div>
@@ -156,6 +172,8 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 
       <!-- A relation: the backend cannot order on it. -->
       <Field name="tags" widget="many2many_tags" label="Tags" />
+
+      <Field name="folder" widget="many2one" label="Folder" />
 
       <template #actions="{ row }">
         <!-- A plain link: the signed URL serves the bytes, `download` keeps the
@@ -201,6 +219,10 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
   display: flex;
   align-items: center;
   gap: 0.6rem;
+}
+
+.document-cell--draggable {
+  cursor: grab;
 }
 
 .document-cell__icon {

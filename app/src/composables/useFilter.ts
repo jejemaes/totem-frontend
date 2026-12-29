@@ -96,6 +96,9 @@ export function useFilter<F extends ListFilters = FilterValues>(
     // holds a reference to this very object, and a filter key it has already
     // claimed must keep existing even once it is cleared.
     for (const [name, field] of Object.entries(fields)) {
+      // An invisible filter is not the dialog's to clear: it changes only
+      // when the caller names it.
+      if (field.invisible && !(name in next)) continue
       values[name] = parseFilterValue(field, next[name])
     }
   }

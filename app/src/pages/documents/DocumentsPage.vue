@@ -1,16 +1,18 @@
 <script setup lang="ts">
 /*
- * /documents/documents: the page chrome around DocumentListView or
- * DocumentCardView, and the ONE place that knows what opening a record means
- * here -- a route push.
+ * /documents/documents: the page chrome around the file manager -- the folder
+ * panel beside the documents, as cards or a table (DocumentFileManagerView,
+ * over every folder: no root) -- and the ONE place that knows what opening a
+ * record means here -- a route push.
  *
  * No "New": a document is created as one of two TYPES, so the header offers
  * "Upload" and "New text". "New text" is a route to the create form, whose
  * type the route fixes. "Upload" picks up to twenty files and uploads them
  * with shared tags, contact and user (UploadButton framing DocumentUploadView).
- * The view reloads, and a toast counts them, linking to the one's edit form
- * -- where the rest is filled in -- or to the view narrowed to them
- * (`?id=a,b`).
+ * The batch is filed in the folder selected in the panel -- none on "All
+ * documents" and "No folder". The view reloads, and a toast counts them,
+ * linking to the one's edit form -- where the rest is filled in -- or to the
+ * view narrowed to them (`?id=a,b`).
  *
  * List or cards is `?view_type=`, owned HERE, as on UsersPage.
  */
@@ -32,8 +34,8 @@ import {
   type DocumentDetail,
   type DocumentUploadPayload,
 } from '@/resources/documents'
-import DocumentCardView from '@/views/documents/DocumentCardView.vue'
-import DocumentListView from '@/views/documents/DocumentListView.vue'
+import DocumentFileManagerView from '@/views/documents/DocumentFileManagerView.vue'
+import type { FileManagerSelection } from '@/views/documents/documentFolderTree'
 import DocumentUploadView from '@/views/documents/DocumentUploadView.vue'
 
 const route = useRoute()
@@ -50,6 +52,11 @@ const VIEWS: readonly ViewType[] = ['card', 'list']
 
 const viewType = computed<ViewType>(() => viewTypeFromQuery(route.query, VIEWS))
 
+/** Narrowed for the file manager: VIEWS offers no chart, so anything else is the table. */
+const managerViewType = computed<'card' | 'list'>(() =>
+  viewType.value === 'card' ? 'card' : 'list',
+)
+
 function setViewType(view: ViewType): void {
   // `page` and `page_size` go: the two views page by different sizes.
   const { page: _page, page_size: _pageSize, ...kept } = route.query
@@ -59,12 +66,18 @@ function setViewType(view: ViewType): void {
 /** Why the last upload was refused; cleared by the next pick. */
 const uploadError = ref<string | null>(null)
 
-/** UploadButton's argument order: the files first. */
+/** The folder shown, and where an upload goes: reported by the file manager. */
+const selection = ref<FileManagerSelection>({ label: '', uploadFolder: null })
+
+/**
+ * UploadButton's argument order: the files first. The folder is read at SEND
+ * time, so a folder picked while the upload's form was open is the one used.
+ */
 function upload(files: File[], values: DocumentUploadPayload): Promise<DocumentDetail[]> {
-  return uploadDocuments(values, files)
+  return uploadDocuments({ ...values, folder: selection.value.uploadFolder }, files)
 }
 
-/** Whichever view is mounted: both expose `reload`. */
+/** The file manager reloads whichever view it has mounted. */
 const view = useTemplateRef<{ reload(): Promise<void> }>('view')
 
 /**
@@ -93,6 +106,7 @@ function openRecord(id: string): void {
         <p class="page__subtitle">
           <template v-if="total !== null">
             {{ total }} document{{ total === 1 ? '' : 's' }}
+            <template v-if="selection.label"> · {{ selection.label }}</template>
           </template>
         </p>
       </div>
@@ -130,15 +144,14 @@ function openRecord(id: string): void {
       {{ uploadError }}
     </Message>
 
-    <!-- One at a time, with `v-if`: only the mounted view writes the query string. -->
-    <DocumentCardView
-      v-if="viewType === 'card'"
+    <DocumentFileManagerView
       ref="view"
+      :view-type="managerViewType"
       sync-url
       @open="openRecord"
       @loaded="total = $event"
+      @selection="selection = $event"
     />
-    <DocumentListView v-else ref="view" sync-url @open="openRecord" @loaded="total = $event" />
   </section>
 </template>
 

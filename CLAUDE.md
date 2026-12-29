@@ -321,6 +321,13 @@ a string, because `null` already means "unset". OFF by default, unlike the backe
 built in `filterWidgetOptions`, so no widget knows about them. Not for a to-many lookup
 (`tags__id`): the backend does not support one yet.
 
+**Invisible filters** (`invisible: true`) are set by a control OUTSIDE the bar -- the folder panel
+of the file manager writes `folder` / `folder_tree`. Still declared, so the list owns them in the
+URL; but absent from the dialog and the badge, and left alone by its Apply and Clear
+(`keptFilterValues`, and `setFilters` skips one it is not handed). A view whose filter set is
+written by its caller takes it as a `filter` prop (`DocumentFileManagerView` creates it and hands
+it to the mounted `DocumentCardView` / `DocumentListView`), rather than a per-key prop.
+
 The conversions live in `components/filters/filters.ts`, Vue-free and with a spec, for the same reason
 `fields/values.ts` does.
 
@@ -807,6 +814,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | `MonetaryField` / `MonetaryCell` | `resources/currencies.ts` |
 | `ChartView.vue`                | `chart/prefs.ts`, `chart/series.ts`, `chart/fields/labels.ts`, `api/groupBy.ts` |
 | `ViewSwitcher.vue`             | `viewSwitcher.ts`       |
+| `DocumentFileManagerView.vue`, `DocumentFolderTreeView.vue` | `views/documents/documentFolderTree.ts` |
 | `RecordPager.vue`              | `recordSet.ts`          |
 | `Breadcrumbs.vue`              | `breadcrumbs.ts`        |
 | `CardView.vue`                 | `card/cardView.ts`      |

@@ -20,7 +20,7 @@ import CardView from '@/components/card/CardView.vue'
 import Field from '@/components/card/Field.vue'
 import type { CardRecord } from '@/components/card/fields/types'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import { useFilter } from '@/composables/useFilter'
+import { useFilter, type RecordFilters } from '@/composables/useFilter'
 import {
   documentIcon,
   DOCUMENT_SORTABLE,
@@ -31,12 +31,20 @@ import {
 import { displayUser } from '@/resources/users'
 
 import { DOCUMENT_FILTER_FIELDS } from './documentFilters'
+import { startDocumentDrag } from './documentFolderTree'
 
 const props = withDefaults(
   defineProps<{
     /** Mirror page and filters in the query string. ONLY the routed page sets it. */
     syncUrl?: boolean
     pageSize?: number
+    /**
+     * A filter set owned by the CALLER -- the file manager, whose folder panel
+     * writes its invisible keys. Without it the view makes its own.
+     */
+    filter?: RecordFilters<DocumentFilters>
+    /** Each document can be dragged onto a folder of the panel. OFF by default. */
+    draggable?: boolean
   }>(),
   { syncUrl: false, pageSize: 12 },
 )
@@ -48,11 +56,14 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<DocumentFilters>(
-  DOCUMENT_FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
-  { syncUrl: props.syncUrl },
-)
+// Read once: a filter set is the state of a list, not something to swap under it.
+const { filters, setFilters, updateFilters, activeFilters } =
+  props.filter ??
+  useFilter<DocumentFilters>(
+    DOCUMENT_FILTER_FIELDS,
+    // EXPLICIT: useFilter reads the URL by default.
+    { syncUrl: props.syncUrl },
+  )
 
 /** A card slot is handed a generic record: the helpers below want a document. */
 function document(record: CardRecord): DocumentRow {
@@ -138,7 +149,13 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
     <template #cover>
       <Field name="thumbnail" :fields="['thumbnail', 'document_type', 'mimetype', 'name']">
         <template #default="{ data, value }">
-          <div class="document-cards__cover">
+          <!-- The cover is what a document is grabbed by, to drop it on a folder. -->
+          <div
+            class="document-cards__cover"
+            :class="{ 'document-cards__cover--draggable': draggable }"
+            :draggable="draggable ? 'true' : undefined"
+            @dragstart="draggable && startDocumentDrag($event, [document(data).id])"
+          >
             <img
               v-if="typeof value === 'string' && value"
               :src="value"
@@ -180,6 +197,10 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
   height: 9rem;
   overflow: hidden;
   background: var(--app-inset);
+}
+
+.document-cards__cover--draggable {
+  cursor: grab;
 }
 
 .document-cards__thumbnail {

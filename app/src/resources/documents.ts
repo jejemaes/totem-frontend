@@ -17,10 +17,11 @@
  * users' avatar -- see `avatarUrl` in users.ts.
  */
 
-import { apiDelete, apiFetch, fetchDefaultValues, patchJson } from '@/api/client'
+import { apiDelete, apiFetch, fetchDefaultValues, patchJson, postJson } from '@/api/client'
 import { fetchAllPages, fetchDisplayNames, fetchList, type ListQuery, type Page } from '@/api/list'
 
 import type { ContactRef } from './contacts'
+import type { DocumentFolderRef } from './documentFolders'
 import { withCategoryColor, type DocumentTagRef } from './documentTags'
 import type { UserRef } from './users'
 
@@ -69,6 +70,8 @@ export type DocumentRow = {
   contact: ContactRef | null
   /** Coloured by their category: see withCategoryColor. */
   tags: DocumentTagRef[] | null
+  /** The ONE folder it is filed in; null for none. */
+  folder: DocumentFolderRef | null
   /** ISO 8601 instants. */
   create_date: string
   update_date: string
@@ -91,6 +94,7 @@ export const DOCUMENT_LIST_FIELDS = [
   'user',
   'contact',
   'tags',
+  'folder',
   'create_date',
   'update_date',
 ] as const satisfies readonly (keyof DocumentRow)[]
@@ -124,6 +128,13 @@ export type DocumentFilters = {
   document_type?: string | string[] | null
   /** The START of the mimetype: `image/` for every image. */
   mimetype?: string | null
+  /**
+   * Folder ids: the documents filed DIRECTLY in one of them, not below.
+   * `'null'` for the documents filed in none.
+   */
+  folder?: string | string[] | null
+  /** One folder id: the documents in it, or in ANY folder below it. */
+  folder_tree?: string | null
 }
 
 /** The tags of a document as the chips read them, coloured by their category. */
@@ -236,6 +247,8 @@ export interface DocumentUploadPayload {
   contact?: string | null
   /** Tag ids. */
   tags?: string[]
+  /** The folder every document is filed in; none when absent. */
+  folder?: string | null
 }
 
 /**
@@ -247,7 +260,7 @@ export function documentUploadFormData(
   files: readonly Blob[],
 ): FormData {
   const body = new FormData()
-  for (const key of ['user', 'contact'] as const) {
+  for (const key of ['user', 'contact', 'folder'] as const) {
     const value = payload[key]
     if (value !== null && value !== undefined) body.append(key, value)
   }
@@ -294,6 +307,20 @@ export async function updateDocument(
 /** Takes the file and its thumbnail with it, server-side. */
 export function deleteDocument(id: string): Promise<void> {
   return apiDelete(detailPath(id))
+}
+
+/**
+ * `POST /document/documents/move/`: files the documents `ids` names in
+ * `folder`, or in none with `null` -- the scope of an update. One request for
+ * any number of documents, which is what a drop of several needs.
+ *
+ * The body takes the LIST's filter schema; `id` is the one used, as a JSON
+ * list, so the request moves exactly what was dragged and never "whatever the
+ * current filters match". `folder` is always sent: `null` is a destination, and
+ * the backend refuses a missing key rather than guess.
+ */
+export async function moveDocuments(ids: readonly string[], folder: string | null): Promise<void> {
+  await postJson<null>(`${PATH}move/`, { filters: { id: [...ids] }, folder })
 }
 
 // ------------------------------------------------------------- presentation
