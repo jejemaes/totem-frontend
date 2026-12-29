@@ -18,6 +18,10 @@ import {
   documentTagCategoryDisplayNames,
   searchDocumentTagCategories,
 } from '@/resources/documentTagCategories'
+import {
+  documentFolderDisplayNames,
+  searchDocumentFolders,
+} from '@/resources/documentFolders'
 import { documentTagDisplayNames, searchDocumentTags } from '@/resources/documentTags'
 
 /**
@@ -87,5 +91,27 @@ export const DOCUMENT_FILTER_FIELDS: FilterFields = {
     type: 'string',
     label: 'Mimetype',
     help_text: 'The start of the mimetype: “image/” for every image, “application/pdf”…',
+  },
+  /*
+   * The folder panel's two keys -- INVISIBLE: the tree beside the documents is
+   * their control, so the dialog neither shows nor clears them, and the badge
+   * does not count them. Declared all the same, so the list owns them in the
+   * URL with its page and ordering. See documentFolderTree.ts for which node
+   * sets which.
+   */
+  folder: {
+    type: 'many2one',
+    widget: 'many2many_tags',
+    label: 'Folder',
+    allowNull: true,
+    nullLabel: 'No folder',
+    invisible: true,
+    options: { fetch: searchDocumentFolders, resolve: documentFolderDisplayNames },
+  },
+  folder_tree: {
+    type: 'many2one',
+    label: 'Folder tree',
+    invisible: true,
+    options: { fetch: searchDocumentFolders },
   },
 }

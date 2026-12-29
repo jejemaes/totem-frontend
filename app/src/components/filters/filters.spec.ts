@@ -11,6 +11,7 @@ import {
   filterWidget,
   filterWidgetOptions,
   isFilterActive,
+  keptFilterValues,
   normaliseFilterValues,
   NULL_FILTER_VALUE,
   parseFilterValue,
@@ -198,6 +199,33 @@ describe('dialogFilterEntries', () => {
 
   it('is empty when the search is all a list declares, which hides the button', () => {
     expect(dialogFilterEntries({ search: FIELDS.search! }, 'search')).toEqual([])
+  })
+})
+
+describe('an invisible filter', () => {
+  const WITH_FOLDER: FilterFields = {
+    ...FIELDS,
+    folder: { type: 'string', label: 'Folder', invisible: true },
+  }
+
+  it('is not counted in the badge', () => {
+    const active = activeFilterEntries(WITH_FOLDER, { login: 'ada', folder: 'f1' }, 'search')
+    expect(active.map((entry) => entry.name)).toEqual(['login'])
+  })
+
+  it('is not offered by the dialog', () => {
+    expect(dialogFilterEntries(WITH_FOLDER, 'search').map(([name]) => name)).not.toContain(
+      'folder',
+    )
+  })
+
+  it('is kept by Clear, with the search', () => {
+    const kept = keptFilterValues(
+      WITH_FOLDER,
+      { search: 'ada', login: 'bob', folder: 'f1' },
+      'search',
+    )
+    expect(kept).toEqual({ search: 'ada', folder: 'f1' })
   })
 })
 
