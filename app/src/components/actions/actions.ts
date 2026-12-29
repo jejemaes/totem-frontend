@@ -2,27 +2,27 @@
  * What a record action IS, and which ones a screen shows -- with no dependency
  * on Vue.
  *
- * One declaration serves every container that acts on records: the "⋮" menu
- * of a card, the column of buttons beside a form, and (to come) the bar over a
- * list's selection. They used to be one type per container -- `CardMenuItem`
- * first -- and an action such as "Archive" would have been declared once per
- * screen it appears on, each copy free to forget the permission or the state
- * the others check.
+ * One declaration serves every container that acts on records it HOLDS: the
+ * "⋮" menu of a card and the column of buttons beside a form. They used to be
+ * one type per container -- `CardMenuItem` first -- and an action such as
+ * "Archive" would have been declared once per screen it appears on, each copy
+ * free to forget the permission or the state the others check.
+ *
+ * The bar over a list's or a card grid's SELECTION declares a
+ * `SelectionAction` instead, handed a FILTER rather than records: a selection
+ * spans pages, and the records of a page never shown were never loaded -- no
+ * `condition` can be asked of them, no array of them can be built. A filter
+ * is also what the backend's bulk routes take (`POST /expenses/confirm/` reads
+ * the list's own filter schema), and what "every record matching the
+ * filters" would be, the day a selection can say so.
  *
  * Only the DECLARATION is shared here. How an action is drawn (a menu entry, a
  * button) and what happens around its run (a busy flag, a refusal, a reload)
  * belong to its container and to `useActionRunner`.
  */
 
-/**
- * One action on records.
- *
- * `run` is ALWAYS handed an array -- `[record]` from a form or a card, the
- * selection from a list -- so the same declaration works in all three. An
- * action written for one record is therefore never run on a selection unless
- * it says `multi`.
- */
-export interface RecordAction<R = Record<string, unknown>> {
+/** What every action declares, whatever it is handed. */
+interface ActionBase {
   /** Unique within its list: the busy button, the rendering key. */
   key: string
   label: string
@@ -32,6 +32,24 @@ export interface RecordAction<R = Record<string, unknown>> {
   severity?: 'secondary' | 'success' | 'info' | 'warn' | 'danger' | 'contrast'
   /** The scope it needs; hidden without it. Cosmetic: the backend re-checks. */
   permission?: string
+  /** Asked before running, through the app's one confirm dialog. */
+  confirm?: { header: string; message: string }
+  /**
+   * The container reloads its records once the run succeeds. OFF by default:
+   * an action that opens a Dialog or downloads a file changed nothing, and a
+   * reload would flash a form's skeleton for it.
+   */
+  reload?: boolean
+}
+
+/**
+ * One action on records.
+ *
+ * `run` is ALWAYS handed an array -- `[record]` from a form or a card -- so
+ * the same declaration works in both. An action written for one record is
+ * never run on several unless it says `multi`.
+ */
+export interface RecordAction<R = Record<string, unknown>> extends ActionBase {
   /**
    * Hides the action for a record when false -- its state, a flag. Asked of
    * the STORED record, never of a form's unsaved draft: "Publish" must not
@@ -45,15 +63,6 @@ export interface RecordAction<R = Record<string, unknown>> {
    * was meant for one.
    */
   multi?: boolean
-  /** Asked before running, through the app's one confirm dialog. */
-  confirm?: { header: string; message: string }
-  /**
-   * The container reloads its records once the run succeeds. OFF by default:
-   * an action that opens a Dialog or downloads a file changed nothing, and a
-   * reload would flash a form's skeleton for it. An action that answers the
-   * updated record needs no reload either -- see `run`.
-   */
-  reload?: boolean
   /**
    * Does the work. A record it resolves to is the stored record after it: a
    * form re-seeds from it without a request, a card grid reloads its page.
@@ -69,18 +78,61 @@ export interface ActionSeparator {
 
 export type ActionEntry<R = Record<string, unknown>> = RecordAction<R> | ActionSeparator
 
-export function isSeparator<R>(entry: ActionEntry<R>): entry is ActionSeparator {
+/**
+ * The records of a selection, as the list filter that matches them: their ids,
+ * the backend's multi-valued `id` filter (`MultiValue`, core/api/filters.py)
+ * that every list route declares. A type alias, so it is a `ListFilters` and
+ * goes to `bodyFilters` as is.
+ */
+export type SelectionFilter = { id: string[] }
+
+/**
+ * One action on a list's selection: the cog of the selection bar.
+ *
+ * No `condition`: it would have to be asked of records never loaded. An
+ * action that only applies to some states is offered anyway, and the backend
+ * refuses the set -- all or nothing, a 422 naming the record refused, shown in
+ * the view's banner. No answered record either: a page of them is reloaded
+ * through `reload`.
+ */
+export interface SelectionAction extends ActionBase {
+  run(filter: SelectionFilter): Promise<void> | void
+}
+
+export type SelectionEntry = SelectionAction | ActionSeparator
+
+export function isSeparator<A extends object>(entry: A | ActionSeparator): entry is ActionSeparator {
   return 'separator' in entry && entry.separator === true
+}
+
+/**
+ * The entries `keep` accepts, in their declared order, with the separators
+ * left with nothing to separate -- leading, trailing, or doubled once a
+ * conditional entry is gone -- dropped: a menu opening on a rule reads as
+ * broken.
+ */
+function keepEntries<A extends object>(
+  entries: readonly (A | ActionSeparator)[],
+  keep: (entry: A) => boolean,
+): (A | ActionSeparator)[] {
+  const result: (A | ActionSeparator)[] = []
+  for (const entry of entries) {
+    if (isSeparator(entry)) {
+      if (result.length && !isSeparator(result[result.length - 1])) result.push(entry)
+      continue
+    }
+    if (keep(entry)) result.push(entry)
+  }
+  if (result.length && isSeparator(result[result.length - 1])) result.pop()
+  return result
 }
 
 /**
  * The entries to show for `records`, in their declared order.
  *
  * An action is hidden on an empty set, on several records unless `multi`,
- * without its permission, or when one record fails its condition. Separators
- * left with nothing to separate -- leading, trailing, or doubled once a
- * conditional entry is gone -- are dropped: a menu opening on a rule reads as
- * broken.
+ * without its permission, or when one record fails its condition. Orphaned
+ * separators are dropped (`keepEntries`).
  *
  * `can` is a callback rather than an import of `@/auth/permissions`, which
  * would pull the Pinia store into a module tested without one.
@@ -92,20 +144,26 @@ export function visibleActions<R>(
 ): ActionEntry<R>[] {
   if (!records.length) return []
 
-  const result: ActionEntry<R>[] = []
-  for (const entry of entries) {
-    if (isSeparator(entry)) {
-      if (result.length && !isSeparator(result[result.length - 1])) result.push(entry)
-      continue
-    }
-    if (records.length > 1 && !entry.multi) continue
-    if (entry.permission !== undefined && !can(entry.permission)) continue
+  return keepEntries<RecordAction<R>>(entries, (entry) => {
+    if (records.length > 1 && !entry.multi) return false
+    if (entry.permission !== undefined && !can(entry.permission)) return false
     const condition = entry.condition
-    if (condition && !records.every((record) => condition(record))) continue
-    result.push(entry)
-  }
-  if (result.length && isSeparator(result[result.length - 1])) result.pop()
-  return result
+    return !condition || records.every((record) => condition(record))
+  })
+}
+
+/**
+ * The entries of a selection bar's cog: its permission is the only thing a
+ * selection action can be hidden by -- see `SelectionAction`.
+ */
+export function visibleSelectionActions(
+  entries: readonly SelectionEntry[],
+  can: (permission: string) => boolean,
+): SelectionEntry[] {
+  return keepEntries<SelectionAction>(
+    entries,
+    (entry) => entry.permission === undefined || can(entry.permission),
+  )
 }
 
 /** `visibleActions` without the separators: a button column draws none. */

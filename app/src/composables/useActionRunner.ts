@@ -1,5 +1,6 @@
 /**
- * Runs record actions for a container -- a form, a card grid, a list -- and
+ * Runs actions for a container -- a form, a card grid, a list, a selection
+ * bar -- and
  * holds what every one of them draws around a run: which action is busy, and
  * the refusal to show.
  *
@@ -22,11 +23,22 @@ import { useConfirm } from 'primevue/useconfirm'
 import { onScopeDispose, ref, type Ref } from 'vue'
 
 import { ApiError, NON_FIELD } from '@/api/client'
-import type { RecordAction } from '@/components/actions/actions'
 
 /** Resolves true when the user accepts. Injected by the spec, which has no
     app to provide PrimeVue's confirmation service. */
 export type AskConfirmation = (confirm: { header: string; message: string }) => Promise<boolean>
+
+/**
+ * What the runner needs of an action: a `RecordAction<R>` (handed `R[]`) or a
+ * `SelectionAction` (handed a filter). Structural, so both fit without the
+ * runner knowing either -- what `run` is handed is the caller's business.
+ */
+export interface RunnableAction<I, R> {
+  key: string
+  label: string
+  confirm?: { header: string; message: string }
+  run(input: I): Promise<R | void> | R | void
+}
 
 export type ActionOutcome<R> =
   | { status: 'done'; result: R | void }
@@ -47,7 +59,8 @@ export interface ActionRunner {
    * on every write, cleared by the next run.
    */
   fieldErrors: Ref<Record<string, string>>
-  execute<R>(action: RecordAction<R>, records: R[]): Promise<ActionOutcome<R>>
+  /** An EMPTY array of records is skipped: there is nothing to act on. */
+  execute<I, R>(action: RunnableAction<I, R>, input: I): Promise<ActionOutcome<R>>
 }
 
 /** PrimeVue's confirm dialog -- mounted once, in AdminLayout -- as a promise. */
@@ -82,8 +95,10 @@ export function useActionRunner(ask: AskConfirmation = confirmDialog()): ActionR
     disposed = true
   })
 
-  async function execute<R>(action: RecordAction<R>, records: R[]): Promise<ActionOutcome<R>> {
-    if (running.value !== null || !records.length) return { status: 'skipped' }
+  async function execute<I, R>(action: RunnableAction<I, R>, input: I): Promise<ActionOutcome<R>> {
+    if (running.value !== null || (Array.isArray(input) && !input.length)) {
+      return { status: 'skipped' }
+    }
 
     error.value = null
     fieldErrors.value = {}
@@ -93,7 +108,7 @@ export function useActionRunner(ask: AskConfirmation = confirmDialog()): ActionR
 
     running.value = action.key
     try {
-      const result = await action.run(records)
+      const result = await action.run(input)
       return disposed ? { status: 'skipped' } : { status: 'done', result }
     } catch (caught) {
       if (disposed) return { status: 'skipped' }

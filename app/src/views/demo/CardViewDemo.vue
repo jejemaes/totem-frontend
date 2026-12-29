@@ -15,7 +15,7 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import { ref } from 'vue'
 
 import type { ListQuery, Page } from '@/api/list'
-import type { ActionEntry } from '@/components/actions/actions'
+import type { ActionEntry, SelectionEntry } from '@/components/actions/actions'
 import Field from '@/components/card/Field.vue'
 import CardView from '@/components/card/CardView.vue'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
@@ -139,7 +139,8 @@ const { filters, setFilters, updateFilters, activeFilters } = useFilter<DemoFilt
   { syncUrl: false },
 )
 
-const mode = ref<'display' | 'selection'>('display')
+/** `selectable` is display mode with checkboxes and the selection bar. */
+const mode = ref<'display' | 'selectable' | 'selection'>('display')
 const selection = ref<string[]>(['doc-2'])
 const selectedNames = ref<string[]>([])
 const lastAction = ref<string | null>(null)
@@ -180,6 +181,32 @@ const MENU: ActionEntry<DemoDocument>[] = [
   },
 ]
 
+/** Handed the FILTER, never the records: the ids, other pages included. */
+const SELECTION_ACTIONS: SelectionEntry[] = [
+  {
+    key: 'export',
+    label: 'Export',
+    icon: 'pi pi-download',
+    run: ({ id }) => void (lastAction.value = `Export ${id.join(', ')}`),
+  },
+  { separator: true },
+  {
+    key: 'publish',
+    label: 'Publish',
+    icon: 'pi pi-send',
+    confirm: { header: 'Publish these documents?', message: 'They become visible to everyone.' },
+    reload: true,
+    run: ({ id }) =>
+      new Promise<void>((resolve) =>
+        setTimeout(() => {
+          for (const row of TABLE) if (id.includes(row.id)) row.state = 'published'
+          lastAction.value = `Publish ${id.join(', ')}`
+          resolve()
+        }, 400),
+      ),
+  },
+]
+
 function open(doc: DemoDocument): void {
   lastAction.value = `Open ${doc.name}`
 }
@@ -190,7 +217,7 @@ function open(doc: DemoDocument): void {
     <div class="card-demo__controls">
       <SelectButton
         v-model="mode"
-        :options="['display', 'selection']"
+        :options="['display', 'selectable', 'selection']"
         :allow-empty="false"
         aria-label="Mode"
       />
@@ -206,7 +233,9 @@ function open(doc: DemoDocument): void {
       v-model:selection="selection"
       :fetch-page="fetchDocuments"
       :filters="filters"
-      :mode="mode"
+      :mode="mode === 'selection' ? 'selection' : 'display'"
+      :selectable="mode === 'selectable'"
+      :selection-actions="SELECTION_ACTIONS"
       :menu="MENU"
       :extra-fields="['state']"
       empty-text="No document matches."
