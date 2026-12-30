@@ -6,8 +6,10 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { PaymentMethodDetail } from '@/resources/paymentMethods'
 import PaymentMethodFormView from '@/views/settings/PaymentMethodFormView.vue'
+import { PAYMENT_METHOD_SOURCE } from '@/views/settings/paymentMethodSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -43,12 +45,13 @@ function backToList(): void {
       </div>
     </header>
 
-    <PaymentMethodFormView
-      :id="id"
-      @saved="onSaved"
-      @cancel="backToList"
-      @deleted="backToList"
-      @title="title = $event"
-    />
+    <RecordEditor :source="PAYMENT_METHOD_SOURCE" @deleted="backToList">
+      <PaymentMethodFormView
+        :id="id"
+        @saved="onSaved"
+        @cancel="backToList"
+        @title="title = $event"
+      />
+    </RecordEditor>
   </section>
 </template>

@@ -12,8 +12,10 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { DocumentDetail, DocumentType } from '@/resources/documents'
 import DocumentFormView from '@/views/documents/DocumentFormView.vue'
+import { DOCUMENT_SOURCE } from '@/views/documents/documentSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -54,13 +56,14 @@ function backToList(): void {
       </div>
     </header>
 
-    <DocumentFormView
-      :id="id"
-      :document-type="documentType"
-      @saved="onSaved"
-      @deleted="backToList"
-      @cancel="backToList"
-      @title="title = $event"
-    />
+    <RecordEditor :source="DOCUMENT_SOURCE" @deleted="backToList">
+      <DocumentFormView
+        :id="id"
+        :document-type="documentType"
+        @saved="onSaved"
+        @cancel="backToList"
+        @title="title = $event"
+      />
+    </RecordEditor>
   </section>
 </template>

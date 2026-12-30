@@ -8,6 +8,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { ContactTagDetail } from '@/resources/contactTags'
 import ContactTagFormView from '@/views/contacts/ContactTagFormView.vue'
 
@@ -47,11 +48,8 @@ function backToList(): void {
       </div>
     </header>
 
-    <ContactTagFormView
-      :id="id"
-      @saved="onSaved"
-      @cancel="backToList"
-      @title="title = $event"
-    />
+    <RecordEditor>
+      <ContactTagFormView :id="id" @saved="onSaved" @cancel="backToList" @title="title = $event" />
+    </RecordEditor>
   </section>
 </template>

@@ -150,6 +150,13 @@ const DOWNLOAD: RecordAction<DocumentRow> = {
   run: ([document]) => download(document),
 }
 
+const DELETE = deleteAction<DocumentRow>({
+  permission: 'totem.document.delete',
+  header: 'Delete this document?',
+  message: (document) => `“${document.name}” will be deleted, with its file.`,
+  remove: (document) => deleteDocument(document.id),
+})
+
 export const DOCUMENT_SOURCE = defineRecordSource<DocumentRow, DocumentFilters>({
   fetchPage: listDocuments,
   filterFields: FILTER_FIELDS,
@@ -160,13 +167,7 @@ export const DOCUMENT_SOURCE = defineRecordSource<DocumentRow, DocumentFilters>(
   // Read by the actions whatever the view draws: the name the confirmation
   // quotes and the download saves under, the file it fetches.
   extraFields: ['name', 'file'],
-  recordActions: [
-    DOWNLOAD,
-    deleteAction<DocumentRow>({
-      permission: 'totem.document.delete',
-      header: 'Delete this document?',
-      message: (document) => `“${document.name}” will be deleted, with its file.`,
-      remove: (document) => deleteDocument(document.id),
-    }),
-  ],
+  recordActions: [DOWNLOAD, DELETE],
+  // Beside the form too: the file is saved from where it is shown.
+  formActions: [DOWNLOAD, DELETE],
 })

@@ -9,7 +9,6 @@ import FormView from '@/components/form/FormView.vue'
 import { useResourceForm } from '@/composables/useResourceForm'
 import {
   createPaymentMethod,
-  deletePaymentMethod,
   fetchPaymentMethod,
   fetchPaymentMethodDefaults,
   PAYMENT_METHOD_TYPE_CHOICES,
@@ -42,8 +41,6 @@ const emit = defineEmits<{
   saved: [method: PaymentMethodDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
-  /** The record is gone: the caller decides where that leaves the user. */
-  deleted: []
   /** The heading for whoever frames this form -- a page's <h1>, a Dialog's header. */
   title: [title: string]
 }>()
@@ -109,11 +106,6 @@ const form = useResourceForm<PaymentMethodDetail>({
   update: (id, changed) => updatePaymentMethod(id, updatePayload(changed)),
   notFoundMessage: 'This payment method no longer exists.',
   onSaved: (method, mode) => emit('saved', method, mode),
-  // A method used by a payment cannot be removed (`on_delete=PROTECT`). The
-  // refusal is shown as-is: the backend names the reason better.
-  remove: (id) => deletePaymentMethod(id),
-  onDeleted: () => emit('deleted'),
-  deleteErrorMessage: 'This payment method could not be deleted.',
 })
 
 const { isNew, data } = form
@@ -132,9 +124,6 @@ const title = computed(() => {
     :form="form"
     :title="title"
     :skeleton="3"
-    delete-permission="totem.paymentmethod.delete"
-    delete-header="Delete this payment method?"
-    :delete-message="`“${title}” will be deleted.`"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >

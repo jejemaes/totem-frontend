@@ -4,9 +4,9 @@
  * sort and the filters are PAYMENT_SOURCE's (paymentSource.ts), the filter bar
  * its container's. See ContactTagListView for the contract in full.
  *
- * The pencil emits `open`; the trash deletes, on a draft or a cancelled
- * payment only -- the states the backend lets go of. A done one booked a
- * movement and is cancelled first, from its form.
+ * The pencil emits `open`; the trash is PAYMENT_SOURCE's Delete, on a draft
+ * or a cancelled payment only -- the states the backend lets go of. A done one
+ * booked a movement and is cancelled first, from its form.
  *
  * Every field the backend serialises has a column, most of them OFF by
  * default -- the cog ticks them, and a ticked column reloads the page with its
@@ -16,7 +16,6 @@ import Button from 'primevue/button'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import EmptyState from '@/components/EmptyState.vue'
 import { toNumberOrNull } from '@/components/form/fields/values'
 import Field from '@/components/list/Field.vue'
@@ -28,8 +27,6 @@ import { formatMonetary } from '@/resources/currencies'
 import { displayExpense } from '@/resources/expenses'
 import { displayPaymentMethod } from '@/resources/paymentMethods'
 import {
-  deletePayment,
-  isPaymentDeletable,
   PAYMENT_DIRECTION_CHOICES,
   PAYMENT_STATE_BADGES,
   PAYMENT_STATE_CHOICES,
@@ -84,25 +81,6 @@ const STATE = { choices: [...PAYMENT_STATE_CHOICES], badges: PAYMENT_STATE_BADGE
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-/** The label a confirmation quotes: the reference, else the date. */
-function paymentLabel(row: PaymentRow): string {
-  return row.reference ? `Payment ${row.reference}` : `The payment of ${row.date}`
-}
-
-/**
- * Offered on a deletable state only; a refusal raced in by another tab lands
- * in ListView's banner, as the backend words it.
- */
-const ACTIONS: RecordAction<PaymentRow>[] = [
-  deleteAction<PaymentRow>({
-    permission: 'totem.payment.delete',
-    condition: (payment) => isPaymentDeletable(payment.state),
-    header: 'Delete this payment?',
-    message: (payment) => `“${paymentLabel(payment)}” will be deleted.`,
-    remove: (payment) => deletePayment(payment.id),
-  }),
-]
-
 /**
  * The amount, signed by `direction` for display only: the backend stores it
  * positive, and a column of unsigned amounts would hide which way the money
@@ -123,8 +101,6 @@ function signedAmount(row: PaymentRow): string {
     :page-size="pageSize"
     :sync-url="syncUrl"
     storage-key="payments"
-    :extra-fields="['state', 'reference', 'date']"
-    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
     <template #empty>

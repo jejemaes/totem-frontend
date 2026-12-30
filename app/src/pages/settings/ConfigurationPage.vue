@@ -7,6 +7,7 @@
  */
 import { ref } from 'vue'
 
+import RecordEditor from '@/containers/RecordEditor.vue'
 import ConfigurationView from '@/views/settings/ConfigurationView.vue'
 
 const title = ref('')
@@ -21,6 +22,9 @@ const title = ref('')
       </div>
     </header>
 
-    <ConfigurationView @title="title = $event" />
+    <!-- No action: the editor is here for "Discard your changes?" on the way out. -->
+    <RecordEditor>
+      <ConfigurationView @title="title = $event" />
+    </RecordEditor>
   </section>
 </template>

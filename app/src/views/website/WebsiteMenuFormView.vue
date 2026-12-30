@@ -10,7 +10,6 @@ import FormView from '@/components/form/FormView.vue'
 import { useResourceForm } from '@/composables/useResourceForm'
 import {
   createWebsiteMenu,
-  deleteWebsiteMenu,
   fetchWebsiteMenu,
   fetchWebsiteMenuDefaults,
   isMenuDescendant,
@@ -48,8 +47,6 @@ const emit = defineEmits<{
   saved: [menu: WebsiteMenuDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
-  /** The record is gone: the caller decides where that leaves the user. */
-  deleted: []
   /** The heading for whoever frames this form -- a page's <h1>, a Dialog's header. */
   title: [title: string]
 }>()
@@ -130,12 +127,6 @@ const form = useResourceForm<WebsiteMenuDetail>({
   // filling the new target changes nothing about the record, so the form is
   // rightly not dirty.
   onSaved: (menu, mode) => emit('saved', menu, mode),
-  // `parent` is `on_delete=PROTECT`, so an item with children cannot be
-  // removed. The refusal is shown as-is rather than translated: the backend
-  // names the reason better than a generic message would.
-  remove: (id) => deleteWebsiteMenu(id),
-  onDeleted: () => emit('deleted'),
-  deleteErrorMessage: 'This menu item could not be deleted.',
 })
 
 const { isNew, data, saving } = form
@@ -231,9 +222,6 @@ const title = computed(() => {
     :form="form"
     :title="title"
     :skeleton="6"
-    delete-permission="totem.websitemenu.delete"
-    delete-header="Delete this menu item?"
-    :delete-message="`“${title}” will be removed from the website menu.`"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
     v-slot="{ draft }"

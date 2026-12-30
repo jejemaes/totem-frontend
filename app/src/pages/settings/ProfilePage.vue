@@ -17,6 +17,7 @@ import Message from 'primevue/message'
 import { ref } from 'vue'
 
 import { useAuthStore } from '@/auth/authStore'
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { UserProfile } from '@/resources/profile'
 import ProfilePasswordView from '@/views/settings/ProfilePasswordView.vue'
 import ProfileView from '@/views/settings/ProfileView.vue'
@@ -63,7 +64,10 @@ function onPasswordChanged(): void {
       Password changed.
     </Message>
 
-    <ProfileView @saved="onSaved" @title="title = $event" />
+    <!-- No action: the editor is here for "Discard your changes?" on the way out. -->
+    <RecordEditor>
+      <ProfileView @saved="onSaved" @title="title = $event" />
+    </RecordEditor>
 
     <Dialog
       v-model:visible="passwordVisible"

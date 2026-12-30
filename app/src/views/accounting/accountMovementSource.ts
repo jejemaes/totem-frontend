@@ -15,6 +15,7 @@
  * The chart forces it in its own `fetchGroups`, ChartView having no domain.
  */
 
+import { deleteAction } from '@/components/actions/actions'
 import type { FilterFields } from '@/components/filters/filters'
 import { defineRecordSource, type RecordSource } from '@/components/records/recordSource'
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/resources/accountCategories'
 import {
   ACCOUNT_MOVEMENT_SORTABLE,
+  deleteAccountMovement,
   listAccountMovements,
   type AccountMovementFilters,
   type AccountMovementRow,
@@ -111,5 +113,18 @@ export function accountMovementSource(
     sortField: 'date',
     sortOrder: -1,
     sortable: ACCOUNT_MOVEMENT_SORTABLE,
+    // The form's Delete. The list's own stays in AccountMovementListView: it
+    // announces `deleted`, the account's balance being stale.
+    formActions: [
+      deleteAction<AccountMovementRow>({
+        permission: 'totem.accountmovement.delete',
+        // Booked by a document: that document's, and refused by the backend.
+        condition: (movement) => !movement.origin_type,
+        header: 'Delete this movement?',
+        message: (movement) =>
+          `“${movement.name}” will be removed, and the account balance with it.`,
+        remove: (movement) => deleteAccountMovement(movement.id),
+      }),
+    ],
   })
 }

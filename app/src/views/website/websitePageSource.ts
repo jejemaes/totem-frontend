@@ -63,4 +63,6 @@ export const WEBSITE_PAGE_SOURCE = defineRecordSource<WebsitePageRow, WebsitePag
   sortable: WEBSITE_PAGE_SORTABLE,
   extraFields: ['title'],
   recordActions: ACTIONS,
+  // The same Delete beside the form: a RecordEditor leaves the record once it is gone.
+  formActions: ACTIONS,
 })

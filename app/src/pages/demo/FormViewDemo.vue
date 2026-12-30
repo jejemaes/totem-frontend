@@ -11,6 +11,9 @@
  * re-seed from an answered record or a reload, and "Preview" which does
  * neither. The fields are laid out by <FormColumns> and two titled
  * <FieldGroup>s, which collapse into one column when the form gets narrow.
+ *
+ * The actions are a RecordEditor's, around the form, as on every routed
+ * form: FormView draws none of its own any more.
  */
 import ToggleSwitch from 'primevue/toggleswitch'
 import { computed, ref } from 'vue'
@@ -23,6 +26,7 @@ import Field from '@/components/form/fields/Field.vue'
 import FormColumns from '@/components/form/FormColumns.vue'
 import FormView from '@/components/form/FormView.vue'
 import { useResourceForm } from '@/composables/useResourceForm'
+import RecordEditor from '@/containers/RecordEditor.vue'
 
 type DemoPage = {
   id: string
@@ -137,18 +141,19 @@ const state = computed(() => form.record.value?.state ?? '…')
       Fail the next request
     </label>
 
-    <FormView :form="form" title="About us" :skeleton="2" :actions="ACTIONS"
-              :cancellable="false">
-      <FormColumns>
-        <FieldGroup title="Page">
-          <Field name="name" widget="string" label="Name" required />
-          <Field name="slug" widget="string" label="Slug" required />
-        </FieldGroup>
-        <FieldGroup title="Content">
-          <Field name="summary" widget="text" label="Summary" :options="{ rows: 4 }" />
-        </FieldGroup>
-      </FormColumns>
-    </FormView>
+    <RecordEditor :actions="ACTIONS">
+      <FormView :form="form" title="About us" :skeleton="2" :cancellable="false">
+        <FormColumns>
+          <FieldGroup title="Page">
+            <Field name="name" widget="string" label="Name" required />
+            <Field name="slug" widget="string" label="Slug" required />
+          </FieldGroup>
+          <FieldGroup title="Content">
+            <Field name="summary" widget="text" label="Summary" :options="{ rows: 4 }" />
+          </FieldGroup>
+        </FormColumns>
+      </FormView>
+    </RecordEditor>
 
     <p class="form-view-demo__status">
       Stored state: <strong>{{ state }}</strong>

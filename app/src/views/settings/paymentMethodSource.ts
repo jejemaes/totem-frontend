@@ -64,4 +64,6 @@ export const PAYMENT_METHOD_SOURCE = defineRecordSource<PaymentMethodRow, Paymen
   sortable: PAYMENT_METHOD_SORTABLE,
   extraFields: ['code', 'name'],
   recordActions: ACTIONS,
+  // The same Delete beside the form: a RecordEditor leaves the record once it is gone.
+  formActions: ACTIONS,
 })

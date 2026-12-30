@@ -86,4 +86,6 @@ export const BUDGET_SOURCE = defineRecordSource<BudgetRow, BudgetFilters>({
   sortable: BUDGET_SORTABLE,
   extraFields: ['name'],
   recordActions: ACTIONS,
+  // The same Delete beside the form: a RecordEditor leaves the record once it is gone.
+  formActions: ACTIONS,
 })

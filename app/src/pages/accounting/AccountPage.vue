@@ -6,9 +6,12 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import type { RecordAction } from '@/components/actions/actions'
 import { crumbState, type Crumb } from '@/components/breadcrumbs'
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { AccountDetail } from '@/resources/accounts'
 import AccountFormView from '@/views/accounting/AccountFormView.vue'
+import { ACCOUNT_SOURCE } from '@/views/accounting/accountSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -59,6 +62,20 @@ function openMovements(accountId: string): void {
 function backToList(): void {
   void router.push(listRoute.value)
 }
+
+/**
+ * Beside the form, after the source's: a NAVIGATION, so the page's to
+ * declare -- the view that used to only emit it knows no route.
+ */
+const ACTIONS: RecordAction<AccountDetail>[] = [
+  {
+    key: 'movements',
+    label: 'Movements',
+    icon: 'pi pi-list',
+    permission: 'totem.accountmovement.read',
+    run: ([account]) => openMovements(account.id),
+  },
+]
 </script>
 
 <template>
@@ -69,13 +86,8 @@ function backToList(): void {
       </div>
     </header>
 
-    <AccountFormView
-      :id="id"
-      @saved="onSaved"
-      @cancel="backToList"
-      @deleted="backToList"
-      @movements="openMovements"
-      @title="title = $event"
-    />
+    <RecordEditor :source="ACCOUNT_SOURCE" :actions="ACTIONS" @deleted="backToList">
+      <AccountFormView :id="id" @saved="onSaved" @cancel="backToList" @title="title = $event" />
+    </RecordEditor>
   </section>
 </template>

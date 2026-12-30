@@ -19,7 +19,6 @@ import { useResourceForm } from '@/composables/useResourceForm'
 import { displayContact, searchContacts, type ContactRef } from '@/resources/contacts'
 import {
   createDocument,
-  deleteDocument,
   documentIcon,
   DOCUMENT_MAX_UPLOAD_BYTES,
   fetchDocument,
@@ -73,8 +72,6 @@ const emit = defineEmits<{
   saved: [document: DocumentDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
-  /** The record is gone: the caller decides where that leaves the user. */
-  deleted: []
   /** The heading for whoever frames this form -- a page's <h1>, a Dialog's header. */
   title: [title: string]
 }>()
@@ -179,10 +176,8 @@ const form = useResourceForm<DocumentDetail>({
   hasExternalChanges: () => file.value !== null,
   create: (values) => createDocument(createPayload(values), file.value),
   update: (id, changed) => updateDocument(id, updatePayload(changed)),
-  remove: deleteDocument,
   notFoundMessage: 'This document no longer exists.',
   onSaved: (document, mode) => emit('saved', document, mode),
-  onDeleted: () => emit('deleted'),
 })
 
 const { isNew, data, saving } = form
@@ -241,9 +236,6 @@ const title = computed(() => {
     :width="documentType === 'text' ? 'wide' : 'medium'"
     :skeleton="6"
     create-label="Save"
-    delete-permission="totem.document.delete"
-    delete-header="Delete this document?"
-    :delete-message="`“${title}” will be deleted, with its file.`"
     :on-save="onSave"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"

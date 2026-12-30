@@ -19,10 +19,8 @@ import {
 } from '@/resources/paymentMethods'
 import {
   createPayment,
-  deletePayment,
   fetchPayment,
   fetchPaymentDefaults,
-  isPaymentDeletable,
   PAYMENT_DIRECTION_CHOICES,
   PAYMENT_STATE_CHOICES,
   PAYMENT_TARGET_TYPE_CHOICES,
@@ -52,8 +50,9 @@ import {
  * in the draft meanwhile, and `paymentTargetPayload` clears it on the way out
  * when the target is none.
  *
- * Delete only on a draft or a cancelled payment, as the backend allows: a done
- * payment booked a movement, and is cancelled first.
+ * Delete is PAYMENT_SOURCE's, beside the form in the RecordEditor: only on a
+ * draft or a cancelled payment, as the backend allows -- a done payment
+ * booked a movement, and is cancelled first.
  */
 const props = defineProps<{
   /** `null` creates. A prop rather than the route param, so a modal can drive it. */
@@ -64,8 +63,6 @@ const emit = defineEmits<{
   saved: [payment: PaymentDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
-  /** The record is gone: the caller decides where that leaves the user. */
-  deleted: []
   /** The heading for whoever frames this form -- a page's <h1>, a Dialog's header. */
   title: [title: string]
 }>()
@@ -164,20 +161,9 @@ const form = useResourceForm<PaymentDetail>({
   update: (id, changed) => updatePayment(id, updatePayload(changed)),
   notFoundMessage: 'This payment no longer exists.',
   onSaved: (payment, mode) => emit('saved', payment, mode),
-  // Offered on a deletable state only (see the template); a refusal raced in
-  // by another tab is still shown as the backend words it.
-  remove: (id) => deletePayment(id),
-  onDeleted: () => emit('deleted'),
-  deleteErrorMessage: 'This payment could not be deleted.',
 })
 
-const { isNew, data, record } = form
-
-/**
- * The STORED state, not the draft's: picking "Cancelled" without saving does
- * not make the payment deletable yet.
- */
-const deletable = computed(() => isPaymentDeletable(record.value?.state))
+const { isNew, data } = form
 
 const title = computed(() => {
   if (isNew.value) return 'New payment'
@@ -191,9 +177,6 @@ const title = computed(() => {
     :form="form"
     :title="title"
     :skeleton="6"
-    :delete-permission="deletable ? 'totem.payment.delete' : undefined"
-    delete-header="Delete this payment?"
-    :delete-message="`“${title}” will be deleted.`"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >
