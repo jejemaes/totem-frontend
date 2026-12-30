@@ -12,6 +12,18 @@
  * - `reload`: the action changed it without answering it (`reload`);
  * - `stay`: it changed nothing the form shows -- it opened a Dialog.
  */
+/**
+ * The buttons in their declared order, EXCEPT those that remove the record
+ * (`removes`, a Delete), moved last: the source's `formActions` come before the
+ * page's own `actions`, so a Delete declared by the source otherwise landed
+ * above a page's navigation (a budget's Chart). Always last, wherever it was
+ * declared -- the place a user looks for it, the farthest from a misclick.
+ * Stable: the order among the others, and among the removals, is kept.
+ */
+export function removalsLast<A extends { removes?: boolean }>(actions: readonly A[]): A[] {
+  return [...actions.filter((a) => !a.removes), ...actions.filter((a) => a.removes)]
+}
+
 export type AfterRun = 'leave' | 'replace' | 'reload' | 'stay'
 
 export function afterRun(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { afterRun, confirmsLeave } from './recordEditor'
+import { afterRun, confirmsLeave, removalsLast } from './recordEditor'
 
 describe('afterRun', () => {
   it('leaves a record that is gone, whatever else the action says', () => {
@@ -33,5 +33,17 @@ describe('confirmsLeave', () => {
   it("never asks on a create's redirect to the new record", () => {
     expect(confirmsLeave({ ...edited, isNew: true, saved: 'create' })).toBe(false)
     expect(confirmsLeave({ ...edited, isNew: true, saved: null })).toBe(true)
+  })
+})
+
+describe('removalsLast', () => {
+  it('moves the removals last, keeping every other order', () => {
+    const order = removalsLast([
+      { key: 'delete', removes: true },
+      { key: 'confirm' },
+      { key: 'archive', removes: true },
+      { key: 'chart' },
+    ]).map((a) => a.key)
+    expect(order).toEqual(['confirm', 'chart', 'delete', 'archive'])
   })
 })
