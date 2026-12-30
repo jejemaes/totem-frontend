@@ -19,9 +19,9 @@
  * Like every view it knows no route and no resource: `fetchGroups` is a
  * callback, so a Dialog could mount it as is. Under a container
  * (RECORD_BROWSER, records/context.ts) the filters and the URL are the
- * container's, and so is the filter bar: `#header` is then ignored. A chart
- * has no selection, and counts groups rather than records: it never reports
- * a total to the container.
+ * container's, and so is the filter bar: a chart draws none. It has no
+ * selection, and counts groups rather than records: it never reports a total
+ * to the container.
  *
  * chart.js is not imported here: primevue/chart loads it with a dynamic
  * import on first draw, so it lands in a chunk of its own and the login page
@@ -114,8 +114,6 @@ const emit = defineEmits<{
 defineSlots<{
   /** The <Field> declarations. */
   default?(): unknown
-  /** Above the controls: the filter bar, typically. */
-  header?(scope: { loading: boolean; reload: () => Promise<void> }): unknown
   empty?(): unknown
 }>()
 
@@ -337,7 +335,6 @@ defineExpose({ reload: chart.reload })
     <!-- The declarations: mounted so they register, never shown. -->
     <div hidden><FieldDeclarations><slot /></FieldDeclarations></div>
 
-    <slot v-if="binding.ownsBars" name="header" :loading="loading" :reload="chart.reload" />
 
     <div class="chart-view__controls">
       <MultiSelect

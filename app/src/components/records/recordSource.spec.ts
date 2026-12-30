@@ -34,7 +34,6 @@ describe('resolveSource', () => {
       sortable: ['create_date', 'name'],
       extraFields: ['file'],
       recordActions: [open],
-      selectionActions: [],
     })
   })
 
@@ -68,7 +67,6 @@ describe('resolveSource', () => {
       sortable: undefined,
       extraFields: [],
       recordActions: [],
-      selectionActions: [],
     })
   })
 

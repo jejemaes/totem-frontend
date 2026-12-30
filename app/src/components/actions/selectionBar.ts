@@ -1,13 +1,13 @@
 /*
- * The decisions of <SelectionBar> and of the views drawing it, with no
+ * The decisions of <SelectionBar> and of the container drawing it, with no
  * dependency on Vue.
  *
- * The bar replaces a list's filter bar while records are selected: a counter
- * that clears the selection, a "Select all" offering every record of the
- * list, and a cog listing the view's selection actions. What it shows and what
- * an entry is handed would otherwise be written twice, in <ListView> and in
- * <CardView>, free to drift -- one of them forgetting the list's domain, say,
- * and an action meant for one account's movements running on every account's.
+ * The bar replaces the container's filter bar while records are selected: a
+ * counter that clears the selection, a "Select all" offering every record of
+ * the list, and a cog listing the source's selection actions. What it shows
+ * and what an entry is handed live here rather than in RecordBrowser, tested
+ * -- one slip forgetting the list's domain, say, and an action meant for one
+ * account's movements runs on every account's.
  */
 
 import type { MenuItem } from 'primevue/menuitem'

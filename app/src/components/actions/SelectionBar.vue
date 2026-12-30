@@ -1,19 +1,20 @@
 <script setup lang="ts">
 /*
- * What a list or a card grid shows IN PLACE OF its filter bar while records
- * are selected: a counter, whose cross clears the selection, a "Select all N"
- * taking every record of the list -- the whole query, not the pages seen --
- * and a cog opening the view's selection actions.
+ * What a container (RecordBrowser) shows IN PLACE OF its filter bar while
+ * records are selected in the view it mounts: a counter, whose cross clears
+ * the selection, a "Select all N" taking every record of the list -- the whole
+ * query, not the pages seen -- and a cog opening the source's selection
+ * actions.
  *
  * In place of, and not beside: with a selection on screen, a filter change
  * would leave selected records the user can no longer see, and an action would
  * then run on records the screen does not show. Hiding the filters while
  * something is selected keeps what is acted on and what is shown the same.
  *
- * Props in, events out: the selection belongs to the view, and so does the
- * cog's popup <Menu>. A <ListView> draws this bar in the DataTable's `#header`,
- * which PrimeVue REMOUNTS on every table render (see ColumnMenu) -- a Menu
- * living here would close under the user's click.
+ * Props in, events out: the selection belongs to the container, and so does
+ * the cog's popup <Menu>, kept outside the bar -- the bar used to sit in a
+ * DataTable's `#header`, which PrimeVue REMOUNTS on every table render (see
+ * ColumnMenu), and a Menu living here closed under the user's click.
  */
 import Button from 'primevue/button'
 import { computed } from 'vue'

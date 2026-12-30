@@ -35,23 +35,21 @@ const own = {
 }
 
 describe('bindRecordView', () => {
-  it('runs on its own props with no container, bars included', () => {
+  it('runs on its own props with no container', () => {
     expect(bindRecordView(own, null)).toEqual({
       filters: { search: 'tax' },
       domain: { account: 'CASH' },
       syncUrl: false,
       mode: 'display',
-      ownsBars: true,
     })
   })
 
-  it("takes the container's filters, domain, URL and mode, and leaves it the bars", () => {
+  it("takes the container's filters, domain, URL and mode", () => {
     expect(bindRecordView(own, browser())).toEqual({
       filters: { search: 'rent' },
       domain: { account: 'BANK' },
       syncUrl: true,
       mode: 'display',
-      ownsBars: false,
     })
   })
 

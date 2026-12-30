@@ -14,10 +14,10 @@
  * reload(). The same idiom as FORM_CONTEXT between <Form> and its <Field>s.
  *
  * OPTIONAL on the views' side: with no container above it, a view runs on its
- * own props, exactly as before. With one, the container's word wins, and the
- * view draws NEITHER bar -- its `#header` slot is ignored, its selection bar
- * is the container's: a bar drawn twice, or by the view one switch and the
- * container the next, is the drift this exists to end.
+ * own props. With one, the container's word wins. Either way the view draws
+ * NO bar: the filter bar and the selection bar are the container's alone -- a
+ * bar drawn twice, or by the view one switch and the container the next, is
+ * the drift this exists to end.
  */
 
 import type { InjectionKey, Ref } from 'vue'
@@ -64,8 +64,6 @@ export interface RecordViewBinding<F extends ListFilters> {
   domain: ListFilters | undefined
   syncUrl: boolean
   mode: RecordViewMode
-  /** False under a container: the bars are its own. */
-  ownsBars: boolean
 }
 
 /**
@@ -85,6 +83,5 @@ export function bindRecordView<F extends ListFilters>(
     domain: browser ? browser.domain : own.domain,
     syncUrl: syncUrl && mode === 'display',
     mode,
-    ownsBars: !browser,
   }
 }

@@ -107,7 +107,7 @@ export type ActionEntry<R = Record<string, unknown>> = RecordAction<R> | ActionS
  * One action on a list's selection: the cog of the selection bar.
  *
  * `run` is handed the selection as the LIST'S OWN FILTER TYPE `F` -- the
- * request's shape, ready for `bodyFilters` -- built by the view
+ * request's shape, ready for `bodyFilters` -- built by the container
  * (actions/selectionBar.ts) from the criteria that make up the list:
  *
  * - its DOMAIN, the filters the screen fixed and the user cannot change (the
@@ -120,7 +120,7 @@ export type ActionEntry<R = Record<string, unknown>> = RecordAction<R> | ActionS
  * No `condition`: it would have to be asked of records never loaded. An
  * action that only applies to some states is offered anyway, and the backend
  * refuses the set -- all or nothing, a 422 naming the record refused, shown in
- * the view's banner. No answered record either: a page of them is reloaded
+ * the container's banner. No answered record either: a page of them is reloaded
  * through `reload`.
  */
 export interface SelectionAction<F extends ListFilters = ListFilters> extends ActionBase {

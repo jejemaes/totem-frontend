@@ -22,10 +22,8 @@
  *   list/selection.ts, ids out through `v-model:selection` -- the contract of
  *   ListView's own selection mode, so a caller can switch between the two;
  * - `selectable`: the same checkbox, top left, on a grid still in display
- *   mode -- a click still opens the record. While anything is selected, the
- *   `#header` (the filter bar) gives way to a <SelectionBar>: a counter that
- *   clears the selection, "Select all" taking the whole query, and a cog
- *   running the `selection-actions` on it.
+ *   mode -- a click still opens the record. The ids go to the container
+ *   above, whose selection bar acts on them.
  *
  * HOW `?fields=` IS KNOWN. A card <Field> renders inside a per-record slot, so
  * it only exists once there is a record -- and the request needs its key
@@ -40,10 +38,13 @@
  * Like every view, it knows no route and no resource: `fetchPage` is a
  * callback, so the layering rule holds and a Dialog can mount it as is. A
  * `source` (records/recordSource.ts) hands it the fetch, the sort, the extra
- * fields, the "⋮" (its record actions) and the selection actions in one
- * prop; a prop given beside it wins. Under a container (RECORD_BROWSER,
- * records/context.ts) the filters, the URL, the mode and the selection are
- * the container's, and so are both bars: `#header` is then ignored.
+ * fields and the "⋮" (its record actions) in one prop; a prop given beside it
+ * wins. Under a container (RECORD_BROWSER, records/context.ts) the filters,
+ * the URL, the mode and the selection are the container's.
+ *
+ * It draws NO bar, filter or selection: those are the container's
+ * (containers/RecordBrowser.vue). A grid mounted alone is a grid without
+ * bars; bulk actions need a container.
  */
 import Button from 'primevue/button'
 import Card from 'primevue/card'
@@ -67,15 +68,7 @@ import { can } from '@/auth/permissions'
 import type {
   ActionEntry,
   RecordAction,
-  SelectionAction,
-  SelectionEntry,
 } from '@/components/actions/actions'
-import SelectionBar from '@/components/actions/SelectionBar.vue'
-import {
-  selectionFilter,
-  selectionMenuItems,
-  type SelectionState,
-} from '@/components/actions/selectionBar'
 import { createDelayedFlag } from '@/components/list/delayedFlag'
 import type { ListRow } from '@/components/list/fields/types'
 import {
@@ -133,15 +126,12 @@ const props = withDefaults(
     syncUrl?: boolean
     mode?: 'display' | 'selection'
     /**
-     * A checkbox on each card in display mode, and the selection bar over the
-     * grid while anything is checked. OFF by default: a grid with nothing to
-     * do with a selection must not offer one. Ignored in selection mode,
-     * which has its checkboxes already and whose selection is a VALUE, not
-     * something to act on.
+     * A checkbox on each card in display mode, for the selection bar of the
+     * container above. OFF by default: a grid with nothing to do with a
+     * selection must not offer one. Ignored in selection mode, which has its
+     * checkboxes already and whose selection is a VALUE.
      */
     selectable?: boolean
-    /** The cog of the selection bar: what can be run on the selected records. */
-    selectionActions?: readonly SelectionEntry<F>[]
     /** The selected ids: selection mode, or `selectable`. */
     selection?: readonly (string | number)[]
     /** The "⋮" menu of each card. Absent or empty: no button at all. */
@@ -175,7 +165,6 @@ const props = withDefaults(
     syncUrl: false,
     mode: 'display',
     selectable: false,
-    selectionActions: undefined,
     selection: () => [],
     menu: undefined,
     extraFields: undefined,
@@ -193,9 +182,6 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
-  /** Above the grid: the filter bar, typically. Replaced by the selection
-      bar while a `selectable` grid has a selection. */
-  header?(scope: { loading: boolean; reload: () => Promise<void> }): unknown
   /** The top of the card, edge to edge: an image. PrimeVue's own `header`. */
   cover?(scope: { data: R }): unknown
   title?(scope: { data: R }): unknown
@@ -259,7 +245,6 @@ const settings = resolveSource(props.source, {
   sortable: props.sortable,
   extraFields: props.extraFields,
   recordActions: props.menu,
-  selectionActions: props.selectionActions,
 })
 
 const list = useResourceList<R, F>({
@@ -343,11 +328,6 @@ watch(
 /** "Select all" was clicked: every record of the query -- see ListView's. */
 const allSelected = browser?.allSelected ?? ref(false)
 
-const selectionState = computed<SelectionState>(() => ({
-  all: allSelected.value,
-  ids: selectedIds(selected.value),
-}))
-
 function isSelected(record: R): boolean {
   return allSelected.value || selected.value.has(rowKey(record))
 }
@@ -376,11 +356,6 @@ function clearSelection(): void {
   setSelected(new Map())
 }
 
-function selectAll(): void {
-  allSelected.value = true
-  setSelected(new Map())
-}
-
 // ------------------------------------------------------------- click, menu
 
 /** A card is a button when a click does something: open, or select. */
@@ -401,7 +376,6 @@ function onKeydown(record: R, event: KeyboardEvent): void {
 
 const runner = useActionRunner()
 const actionError = runner.error
-const running = runner.running
 
 /** A card has no form to re-seed: an answered record means a reload too. */
 async function runAction(action: RecordAction<R>, record: R): Promise<void> {
@@ -409,16 +383,10 @@ async function runAction(action: RecordAction<R>, record: R): Promise<void> {
   if (outcome.status === 'done' && (action.reload || outcome.result)) void list.reload()
 }
 
-// ----------------------------------------------------------- selection bar
-
 /** Something checked to act on -- not a picker's value. */
 const selectionActive = computed(
   () => props.selectable && !selecting.value && (allSelected.value || selected.value.size > 0),
 )
-
-/** The bar replaces the header from the first checked card to the last --
-    unless a container draws it. */
-const barShown = computed(() => selectionActive.value && binding.ownsBars)
 
 // A selection belongs to the query it was made in: see ListView.
 watch(
@@ -428,27 +396,6 @@ watch(
   },
 )
 
-/**
- * On the WHOLE selection -- other pages included, or the whole query on "all":
- * the counter said that many.
- * Cleared once the run succeeds -- the set has been acted on, and its ids may
- * no longer exist (a delete) or match what the user picked them for.
- */
-async function runSelectionAction(action: SelectionAction<F>): Promise<void> {
-  const filter = selectionFilter(selectionState.value, list.requestFilters(), binding.domain)
-  const outcome = await runner.execute(action, filter)
-  if (outcome.status !== 'done') return
-  clearSelection()
-  if (action.reload) void list.reload()
-}
-
-const selectionMenuRef = ref<InstanceType<typeof Menu> | null>(null)
-
-const selectionItems = computed(() =>
-  selectionMenuItems(settings.selectionActions, can, running.value !== null, (action) => {
-    void runSelectionAction(action)
-  }),
-)
 
 const menuRef = ref<InstanceType<typeof Menu> | null>(null)
 const menuItems = shallowRef<MenuItem[]>([])
@@ -474,18 +421,6 @@ defineExpose({ reload: list.reload, reset: list.reset })
 
 <template>
   <div class="card-view">
-    <SelectionBar
-      v-if="barShown"
-      :selection="selectionState"
-      :total="total"
-      :actions="selectionItems.length > 0"
-      :busy="running !== null"
-      @clear="clearSelection"
-      @select-all="selectAll"
-      @menu="selectionMenuRef?.toggle($event)"
-    />
-    <slot v-else-if="binding.ownsBars" name="header" :loading="loading" :reload="list.reload" />
-
     <Message v-if="error" severity="error" :closable="false">
       <div class="card-view__error">
         <span>{{ error }}</span>
@@ -580,7 +515,6 @@ defineExpose({ reload: list.reload, reset: list.reset })
     <!-- ONE popup for every card, filled on open: a Menu per card would mount
          a dozen overlays nobody opens. -->
     <Menu v-if="settings.recordActions.length" ref="menuRef" :model="menuItems" popup />
-    <Menu v-if="selectable" ref="selectionMenuRef" :model="selectionItems" popup />
   </div>
 </template>
 
