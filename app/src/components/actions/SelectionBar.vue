@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /*
  * What a list or a card grid shows IN PLACE OF its filter bar while records
- * are selected: a counter, whose cross clears the selection, and a cog opening
- * the view's selection actions.
+ * are selected: a counter, whose cross clears the selection, a "Select all N"
+ * taking every record of the list -- the whole query, not the pages seen --
+ * and a cog opening the view's selection actions.
  *
  * In place of, and not beside: with a selection on screen, a filter change
  * would leave selected records the user can no longer see, and an action would
@@ -17,10 +18,12 @@
 import Button from 'primevue/button'
 import { computed } from 'vue'
 
-import { selectionLabel } from './selectionBar'
+import { selectAllOffer, selectionLabel, type SelectionState } from './selectionBar'
 
 const props = defineProps<{
-  count: number
+  selection: SelectionState
+  /** The list's count: what "all" means. */
+  total: number
   /** Draw the cog: at least one action the user may run. */
   actions: boolean
   /** An action is running: the cog spins. */
@@ -29,10 +32,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   clear: []
+  'select-all': []
   menu: [event: Event]
 }>()
 
-const label = computed(() => selectionLabel(props.count))
+const label = computed(() => selectionLabel(props.selection, props.total))
+const offer = computed(() => selectAllOffer(props.selection, props.total))
 </script>
 
 <template>
@@ -46,6 +51,14 @@ const label = computed(() => selectionLabel(props.count))
       outlined
       :aria-label="`${label} — clear the selection`"
       @click="emit('clear')"
+    />
+    <Button
+      v-if="offer !== null"
+      type="button"
+      :label="`Select all ${offer}`"
+      severity="secondary"
+      text
+      @click="emit('select-all')"
     />
     <Button
       v-if="actions"

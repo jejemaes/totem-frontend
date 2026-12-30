@@ -441,14 +441,19 @@ a card's "⋮" menu (`menu`) and the column of buttons beside a form (`<FormView
 
 **Selection actions** are the other kind: `SelectionAction`, the cog of the bar a `selectable`
 `<ListView>` / `<CardView>` draws IN PLACE OF its `#header` (the filter bar) while anything is
-checked -- `components/actions/SelectionBar.vue`: a counter whose ✕ clears the selection, and the
-cog. Passed as `:selection-actions` (`SelectionEntry[]`, separators allowed). Its `run` is handed
-a FILTER, `SelectionFilter = { id: string[] }` -- EVERY selected id, other pages included --
-never records: the records of a page never shown were never loaded. Hence no `condition` (the
-backend refuses the set, the 422 lands in the view's banner) and no answered record; `permission`,
-`confirm` and `reload` as above. The filter is what the backend's bulk routes take
-(`POST /expenses/confirm/` reads `ExpenseFilterSchema`): send it through `bodyFilters`. The
-selection is cleared after a successful run. The menu's `<Menu>` lives in the view, never in the
+checked -- `components/actions/SelectionBar.vue`: a counter whose ✕ clears the selection, a
+"Select all N" taking the WHOLE query (not the pages seen), and the cog. Passed as
+`:selection-actions` (`SelectionEntry<F>[]`, separators allowed). Its `run` is handed a FILTER of
+the list's own type `F`, never records: the records of a page never shown were never loaded. The
+filter is built by `selectionFilter` (`actions/selectionBar.ts`) from the list's criteria: its
+`domain` ALWAYS, then either the picked ids (`{ ...domain, id: [...] }`) or, on "Select all",
+`requestFilters()` -- exactly what the list's requests carry: domain, search, Filters dialog,
+whether typed or restored from the URL. Hence no `condition` (the backend refuses the set, the
+422 lands in the view's banner) and no answered record; `permission`, `confirm` and `reload` as
+above. The filter is what the backend's bulk routes take (`POST /expenses/confirm/` reads
+`ExpenseFilterSchema`): send it through `bodyFilters`. Those routes refuse an EMPTY filter (it
+would be every record), so an unfiltered "Select all" gets a 422 by design. The selection is
+cleared after a successful run, and whenever the request filters change under it (a Back). The menu's `<Menu>` lives in the view, never in the
 bar: in a `<ListView>` the bar sits in the DataTable's `#header`, remounted on every render.
 
 ### Previous / next on a form opened from a list
@@ -623,6 +628,12 @@ teach `<Form>` about layout.
 - `mode="selection"` adds checkboxes; `selection.ts` keeps a `Map` across pages and the ids come
   back through `v-model:selection` (plus `selection-rows`, to label m2m chips). `syncUrl` is
   ignored in that mode.
+- **`domain`** (on `<ListView>`, `<CardView>` and `useResourceList`) is what the screen fixes and
+  the user cannot change -- Odoo's action domain: the account of an account's movements. Merged
+  LAST over `filters` in every request, never read from nor written to the URL, and carried by
+  every selection action. NEVER force a filter inside a `fetchPage` closure again: hidden there,
+  it is missing from a "Select all", which then acts beyond the list. A closure is still right
+  for a PATH segment (`listBudgetLines(props.budgetId, …)`).
 - `selectable` adds the same checkbox column to a list still in display mode (`syncUrl` kept):
   while a row is checked, the selection bar replaces the `#header` and runs the
   `selection-actions` -- see *Record actions*. OFF by default.

@@ -25,7 +25,7 @@ import Message from 'primevue/message'
 import { computed, ref, useTemplateRef } from 'vue'
 
 import { ApiError } from '@/api/client'
-import type { ListQuery, Page } from '@/api/list'
+import type { ListFilters, ListQuery, Page } from '@/api/list'
 import { can } from '@/auth/permissions'
 import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
@@ -65,17 +65,16 @@ const canCreate = computed(() => can('totem.budget.create'))
 const canUpdate = computed(() => can('totem.budget.update'))
 const canDelete = computed(() => can('totem.budget.delete'))
 
-/** The fetcher with the budget and the position forced in. */
+/** The budget is in the PATH -- a wrapper, not a filter. */
 function fetchPage(
   query: ListQuery<BudgetLineFilters>,
   signal: AbortSignal,
 ): Promise<Page<BudgetLineRow>> {
-  return listBudgetLines(
-    props.budgetId,
-    { ...query, filters: { ...query.filters, position: props.positionId } },
-    signal,
-  )
+  return listBudgetLines(props.budgetId, query, signal)
 }
+
+/** The position: the list's domain, sent with every request. */
+const domain = computed<ListFilters>(() => ({ position: props.positionId }))
 
 /**
  * The resequence route, handed to <ListView> only when a drop can be saved:
@@ -140,6 +139,7 @@ async function remove(row: BudgetLineRow): Promise<void> {
     <ListView
       ref="list"
       :fetch-page="fetchPage"
+      :domain="domain"
       sort-field="sequence"
       :sortable="BUDGET_LINE_SORTABLE"
       :page-size="pageSize"

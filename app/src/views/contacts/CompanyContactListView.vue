@@ -18,7 +18,7 @@ import Message from 'primevue/message'
 import { computed, ref, useTemplateRef } from 'vue'
 
 import { ApiError } from '@/api/client'
-import type { ListQuery, Page } from '@/api/list'
+import type { ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
 import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
@@ -29,7 +29,6 @@ import {
   deleteContact,
   displayName,
   listContacts,
-  type ContactFilters,
   type ContactRow,
 } from '@/resources/contacts'
 
@@ -52,13 +51,8 @@ const canCreate = computed(() => can('totem.contact.create'))
 const canUpdate = computed(() => can('totem.contact.update'))
 const canDelete = computed(() => can('totem.contact.delete'))
 
-/** The fetcher with the company forced in. */
-function fetchPage(
-  query: ListQuery<ContactFilters>,
-  signal: AbortSignal,
-): Promise<Page<ContactRow>> {
-  return listContacts({ ...query, filters: { ...query.filters, parent: props.companyId } }, signal)
-}
+/** The company: the list's domain, sent with every request. */
+const domain = computed<ListFilters>(() => ({ parent: props.companyId }))
 
 /** A <Field> slot is handed a generic row: displayName wants a contact. */
 function contact(row: ListRow): ContactRow {
@@ -92,7 +86,8 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
          any column. -->
     <ListView
       ref="list"
-      :fetch-page="fetchPage"
+      :fetch-page="listContacts"
+      :domain="domain"
       sort-field="last_name"
       :sortable="CONTACT_MEMBER_SORTABLE"
       :page-size="pageSize"

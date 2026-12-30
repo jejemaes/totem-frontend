@@ -14,7 +14,10 @@
  * the delete confirmation quotes it.
  *
  * The rows are `selectable`: Confirm and Reset to draft run on the selection,
- * the routes taking a filter already. Offered whatever the statuses picked --
+ * the routes taking a filter already -- the picked ids, or on "Select all" the
+ * list's filters as they stand, search and URL included. An unfiltered
+ * "Select all" is refused by the backend: an empty filter would be every
+ * expense, and it asks for at least one. Offered whatever the statuses picked --
  * a selection action has no `condition` -- and refused as a whole by the
  * backend when one expense cannot go: the 422 names it in ListView's banner.
  */
@@ -194,7 +197,7 @@ function expense(row: ListRow): ExpenseRow {
 const MONETARY = { currencyField: 'currency_code' }
 
 /** Both reload: the statuses (and the due amounts) of the page change. */
-const SELECTION_ACTIONS: SelectionEntry[] = [
+const SELECTION_ACTIONS: SelectionEntry<ExpenseFilters>[] = [
   {
     key: 'confirm',
     label: 'Confirm',

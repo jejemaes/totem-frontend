@@ -48,6 +48,19 @@ export interface UseResourceListOptions<T, F extends ListFilters> {
    * empty list. Must be a writable reactive object when `syncUrl` is on.
    */
   filters?: F
+  /**
+   * Filters every request carries and the user CANNOT change -- an Odoo
+   * action's domain: the account of an account's movements, the company of
+   * its contacts. Merged LAST, over `filters`, so nothing in the filter set --
+   * not even a hand-edited URL -- widens it. Never read from the URL nor
+   * written to it: it is the screen's, not the user's. A getter, so it may
+   * follow a prop; a change returns to page 1, as a filter change does.
+   *
+   * Declared here rather than forced inside `fetchPage` -- the way the lists
+   * first did it -- because whoever acts on "every record of this list" must
+   * know it: hidden in a closure, a select-all would act beyond the list.
+   */
+  domain?: () => ListFilters
   /** Defaults to 20, the backend's own default. */
   pageSize?: number
   sortField?: string | null
@@ -76,7 +89,7 @@ export interface UseResourceListOptions<T, F extends ListFilters> {
   immediate?: boolean
 }
 
-export interface ResourceList<T> {
+export interface ResourceList<T, F extends ListFilters = ListFilters> {
   /** shallow: rows are replaced wholesale, never mutated in place. */
   rows: ShallowRef<T[]>
   total: Ref<number>
@@ -92,6 +105,12 @@ export interface ResourceList<T> {
   // these, and the composable stays importable without PrimeVue.
   onPage(event: { first: number; rows: number }): void
   onSort(event: { sortField?: unknown; sortOrder?: number | null }): void
+  /**
+   * The filters the requests carry, domain included -- what "every record of
+   * this list" means. A SNAPSHOT: a selection action is handed the query as it
+   * was when the user chose it.
+   */
+  requestFilters(): F
   /** Same query again: the refresh button, or after a mutation. */
   reload(): Promise<void>
   /** Back to page 1 then reload: after creating a record. */
@@ -100,7 +119,7 @@ export interface ResourceList<T> {
 
 export function useResourceList<T, F extends ListFilters>(
   options: UseResourceListOptions<T, F>,
-): ResourceList<T> {
+): ResourceList<T, F> {
   const filters = (options.filters ?? ({} as F)) as F
   const filterKeys = Object.keys(filters)
   const debounceMs = options.debounceMs ?? 300
@@ -135,11 +154,17 @@ export function useResourceList<T, F extends ListFilters>(
 
   const isInitialLoad = computed(() => !settled.value)
 
+  const domain = options.domain ?? ((): ListFilters => ({}))
+
+  function requestFilters(): F {
+    return { ...filters, ...domain() }
+  }
+
   const query = computed<ListQuery<F>>(() => ({
     page: pageFromOffset(first.value, pageSize.value),
     pageSize: pageSize.value,
     ordering: orderingFrom(sortField.value, sortOrder.value),
-    filters,
+    filters: requestFilters(),
     ...(options.fields ? { fields: options.fields() } : {}),
   }))
 
@@ -210,9 +235,11 @@ export function useResourceList<T, F extends ListFilters>(
   let timer: ReturnType<typeof setTimeout> | undefined
 
   // Watching the NORMALISED filters means a trailing space produces the same
-  // key and does not re-fetch. Reading every key here is what tracks them.
+  // key and does not re-fetch. Reading every key here is what tracks them --
+  // the domain's too: a getter handing a new object of the same content is
+  // not a change.
   watch(
-    () => JSON.stringify(normaliseFilters(filters)),
+    () => JSON.stringify(normaliseFilters(requestFilters())),
     () => {
       clearTimeout(timer)
       timer = setTimeout(() => {
@@ -319,6 +346,7 @@ export function useResourceList<T, F extends ListFilters>(
     isInitialLoad,
     onPage,
     onSort,
+    requestFilters,
     reload: load,
     reset,
   }

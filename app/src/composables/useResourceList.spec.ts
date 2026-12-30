@@ -127,6 +127,48 @@ describe('useResourceList', () => {
     scope.stop()
   })
 
+  it('sends the domain over the filters, so the filter set cannot widen it', async () => {
+    const fetchPage = vi.fn(async (_query: ListQuery<{ account: string }>, _signal: AbortSignal) =>
+      page([]),
+    )
+    const filters = reactive({ account: 'other' })
+    const { list, scope } = mount({ fetchPage, filters, domain: () => ({ account: 'mine' }) })
+
+    expect(fetchPage.mock.calls[0][0].filters).toEqual({ account: 'mine' })
+    expect(list.requestFilters()).toEqual({ account: 'mine' })
+    scope.stop()
+  })
+
+  it('hands a snapshot of the request filters, not the live set', async () => {
+    const filters = reactive({ search: 'a' })
+    const { list, scope } = mount({ fetchPage: async () => page([]), filters })
+
+    const snapshot = list.requestFilters()
+    filters.search = 'b'
+    expect(snapshot).toEqual({ search: 'a' })
+    scope.stop()
+  })
+
+  it('returns to page 1 when the domain changes, not when it is merely rebuilt', async () => {
+    vi.useFakeTimers()
+    const fetchPage = vi.fn(async (_query: ListQuery<never>, _signal: AbortSignal) => page([], 100))
+    const domain = ref({ account: 'a' })
+    const { list, scope } = mount({ fetchPage, pageSize: 10, domain: () => domain.value })
+    await flush()
+    list.onPage({ first: 20, rows: 10 })
+    await flush()
+
+    domain.value = { account: 'a' }
+    await vi.advanceTimersByTimeAsync(400)
+    expect(fetchPage).toHaveBeenCalledTimes(2)
+
+    domain.value = { account: 'b' }
+    await vi.advanceTimersByTimeAsync(400)
+    expect(fetchPage).toHaveBeenCalledTimes(3)
+    expect(list.first.value).toBe(0)
+    scope.stop()
+  })
+
   it('does not re-fetch when a filter change normalises to the same value', async () => {
     vi.useFakeTimers()
     const fetchPage = vi.fn(async () => page([]))

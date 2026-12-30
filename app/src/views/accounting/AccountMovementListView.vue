@@ -3,15 +3,13 @@
  * The movements of ONE account, with their filter bar -- and nothing that ties
  * them to a route. See ContactTagListView for the contract in full.
  *
- * The account is a PROP, not a filter. It is injected into every request by
- * the fetchPage wrapper below and deliberately absent from FILTER_FIELDS: on
+ * The account is a PROP, not a filter: the list's DOMAIN, sent with every
+ * request over the filter set and deliberately absent from FILTER_FIELDS. On
  * the routed page it lives in the path, so it has no business in the query
  * string, and the filter dialog must not let the user clear it -- that would
- * turn "this account's movements" into everyone's.
- *
- * Read once: a caller showing another account remounts this view (`:key`)
- * rather than changing the prop, because useResourceList only reloads on a
- * change of `filters`, which the account is not part of.
+ * turn "this account's movements" into everyone's. A domain rather than a
+ * fetchPage wrapper forcing it in, as this view first did: a selection
+ * action's "all" must carry it too, and a wrapper hides it from the list.
  */
 import Button from 'primevue/button'
 import Message from 'primevue/message'
@@ -19,7 +17,7 @@ import Tag from 'primevue/tag'
 import { computed, ref, useTemplateRef } from 'vue'
 
 import { ApiError } from '@/api/client'
-import type { ListQuery, Page } from '@/api/list'
+import type { ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import DeleteButton from '@/components/list/DeleteButton.vue'
@@ -74,18 +72,10 @@ const { filters, setFilters, updateFilters, activeFilters } = useFilter<AccountM
 )
 
 /**
- * The fetcher with the account forced in. Spread LAST, so nothing in the
- * filter set -- not even a hand-edited URL -- can point it at another account.
+ * The account, merged LAST by the list, so nothing in the filter set -- not
+ * even a hand-edited URL -- can point it at another account.
  */
-function fetchPage(
-  query: ListQuery<AccountMovementFilters>,
-  signal: AbortSignal,
-): Promise<Page<AccountMovementRow>> {
-  return listAccountMovements(
-    { ...query, filters: { ...query.filters, account: props.accountId } },
-    signal,
-  )
-}
+const domain = computed<ListFilters>(() => ({ account: props.accountId }))
 
 /** A <Field> slot is handed a generic row: the helpers below want a movement. */
 function movement(row: ListRow): AccountMovementRow {
@@ -120,8 +110,9 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 
   <ListView
     ref="list"
-    :fetch-page="fetchPage"
+    :fetch-page="listAccountMovements"
     :filters="filters"
+    :domain="domain"
     sort-field="date"
     :sort-order="-1"
     :sortable="ACCOUNT_MOVEMENT_SORTABLE"
