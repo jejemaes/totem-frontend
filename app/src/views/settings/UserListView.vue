@@ -11,7 +11,6 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
@@ -46,8 +45,8 @@ const emit = defineEmits<{
  */
 const canUpdate = computed(() => can('totem.user.update'))
 
-// The container's set under one -- whose bar replaces this view's `#header`.
-const { filters, setFilters, updateFilters, activeFilters } = useRecordFilters<UserFilters>(
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters } = useRecordFilters<UserFilters>(
   USER_SOURCE.filterFields,
   // EXPLICIT: useFilter reads the URL by default.
   { syncUrl: props.syncUrl },
@@ -73,19 +72,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     storage-key="users"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="USER_SOURCE.filterFields"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Rechercher un identifiant ou un courriel…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-users" />

@@ -3,13 +3,17 @@
  * /settings/payment-methods: the page chrome around PaymentMethodListView, and
  * the ONE place that knows what opening a row means here: a route push. The
  * view itself has no router.
+ *
+ * The filter bar is RecordBrowser's, above the view, over PAYMENT_METHOD_SOURCE.
  */
 import Button from 'primevue/button'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { can } from '@/auth/permissions'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import PaymentMethodListView from '@/views/settings/PaymentMethodListView.vue'
+import { PAYMENT_METHOD_SOURCE } from '@/views/settings/paymentMethodSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,6 +51,15 @@ function openRecord(id: string): void {
       </RouterLink>
     </header>
 
-    <PaymentMethodListView sync-url @open="openRecord" @loaded="total = $event" />
+    <RecordBrowser
+      :source="PAYMENT_METHOD_SOURCE"
+      view-type="list"
+      sync-url
+      search-placeholder="Search a code, a name or an IBAN…"
+    >
+      <template #list>
+        <PaymentMethodListView @open="openRecord" @loaded="total = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>

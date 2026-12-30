@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /*
- * The payment method table, with its filter bar -- and NOTHING that ties it to
- * a route: the routed page decides what opening a row means. See
- * ContactTagListView for the contract in full.
+ * The payment method table -- and NOTHING that ties it to a route: the routed
+ * page decides what opening a row means. The fetch, the sort, the filters and
+ * the row's Delete are PAYMENT_METHOD_SOURCE's (paymentMethodSource.ts), the
+ * filter bar its container's. See ContactTagListView for the contract in full.
  *
  * Reorderable by drag: the order is the one a payment's dropdown offers the
  * methods in, and `sequence` is a number nobody should have to type. A handful
@@ -14,22 +15,17 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import { deleteAction, type RecordAction } from '@/components/actions/actions'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import type { FilterFields } from '@/components/filters/filters'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
+import { useRecordFilters } from '@/composables/useRecordFilters'
 import { formatIban } from '@/resources/bankIdentifiers'
 import {
-  deletePaymentMethod,
-  listPaymentMethods,
-  PAYMENT_METHOD_SORTABLE,
   PAYMENT_METHOD_TYPE_CHOICES,
   resequencePaymentMethods,
   type PaymentMethodFilters,
-  type PaymentMethodRow,
 } from '@/resources/paymentMethods'
+
+import { PAYMENT_METHOD_SOURCE } from './paymentMethodSource'
 
 const props = withDefaults(
   defineProps<{
@@ -57,54 +53,13 @@ const canUpdate = computed(() => can('totem.paymentmethod.update'))
  */
 const resequence = canUpdate.value ? resequencePaymentMethods : undefined
 
-/**
- * The filters this screen offers. The key of each entry is the query parameter
- * the API takes and the one that ends up in the URL.
- */
-const FILTER_FIELDS: FilterFields = {
-  search: {
-    type: 'string',
-    label: 'Search',
-    // The IBAN has no filter of its own: the backend's search matches it, in
-    // its stored form -- typed with spaces, a search finds nothing.
-    help_text: 'Matches the code, the name or the IBAN (without spaces).',
-  },
-  type: {
-    type: 'selection',
-    // Several at once: the backend's `type` is a MultiValue. No `allowNull`:
-    // it is declared `allow_null=False`, and a method always has a type.
-    widget: 'many2many_tags',
-    label: 'Type',
-    help_text: 'Keep the methods of these types.',
-    options: { choices: [...PAYMENT_METHOD_TYPE_CHOICES] },
-  },
-  active: {
-    type: 'boolean',
-    label: 'Active',
-    help_text: 'Keep the active methods, or the archived ones.',
-  },
-}
-
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<PaymentMethodFilters>(
-  FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters } = useRecordFilters<PaymentMethodFilters>(
+  PAYMENT_METHOD_SOURCE.filterFields,
   { syncUrl: props.syncUrl },
 )
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
-
-/**
- * A method used by a payment cannot be removed: that FK is
- * `on_delete=PROTECT`. The refusal lands in ListView's banner, as-is.
- */
-const ACTIONS: RecordAction<PaymentMethodRow>[] = [
-  deleteAction<PaymentMethodRow>({
-    permission: 'totem.paymentmethod.delete',
-    header: 'Delete this payment method?',
-    message: (method) => `“${method.code} · ${method.name}” will be deleted.`,
-    remove: (method) => deletePaymentMethod(method.id),
-  }),
-]
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
@@ -112,31 +67,14 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 <template>
   <ListView
     ref="list"
-    :fetch-page="listPaymentMethods"
+    :source="PAYMENT_METHOD_SOURCE"
     :filters="filters"
-    sort-field="sequence"
-    :sortable="PAYMENT_METHOD_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     :resequence="resequence"
     storage-key="payment-methods"
-    :extra-fields="['code', 'name']"
-    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Search a code, a name or an IBAN…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-credit-card" />
