@@ -41,7 +41,9 @@
  * callback, so the layering rule holds and a Dialog can mount it as is. A
  * `source` (records/recordSource.ts) hands it the fetch, the sort, the extra
  * fields, the "⋮" (its record actions) and the selection actions in one
- * prop; a prop given beside it wins.
+ * prop; a prop given beside it wins. Under a container (RECORD_BROWSER,
+ * records/context.ts) the filters, the URL, the mode and the selection are
+ * the container's, and so are both bars: `#header` is then ignored.
  */
 import Button from 'primevue/button'
 import Card from 'primevue/card'
@@ -49,7 +51,16 @@ import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Message from 'primevue/message'
 import Paginator from 'primevue/paginator'
-import { computed, onMounted, onScopeDispose, provide, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  inject,
+  onMounted,
+  onScopeDispose,
+  provide,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 
 import { normaliseFilters, type ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
@@ -76,6 +87,11 @@ import {
   selectionFromIds,
   type Selection,
 } from '@/components/list/selection'
+import {
+  bindRecordView,
+  RECORD_BROWSER,
+  type RecordBrowserContext,
+} from '@/components/records/context'
 import { resolveSource, type RecordSource } from '@/components/records/recordSource'
 import { useActionRunner } from '@/composables/useActionRunner'
 import { usePublishedRecordSet } from '@/composables/usePublishedRecordSet'
@@ -216,7 +232,16 @@ provide(CARD_CONTEXT, {
 
 // --------------------------------------------------------------------- data
 
-const selecting = computed(() => props.mode === 'selection')
+/** The container above, if any -- typed by the key for any filters, hence the cast. */
+const browser = inject(RECORD_BROWSER, null) as RecordBrowserContext<F> | null
+
+/** Its word over the props, read once: a grid is not moved between containers. */
+const binding = bindRecordView(
+  { filters: props.filters, syncUrl: props.syncUrl, mode: props.mode },
+  browser,
+)
+
+const selecting = computed(() => binding.mode === 'selection')
 /** A checkbox per card: selection mode, or a selectable grid. */
 const checkable = computed(() => selecting.value || props.selectable)
 
@@ -234,13 +259,13 @@ const settings = resolveSource(props.source, {
 
 const list = useResourceList<R, F>({
   fetchPage: settings.fetchPage,
-  filters: props.filters,
+  filters: binding.filters,
   domain: () => props.domain ?? {},
   pageSize: props.pageSize,
   sortField: settings.sortField,
   sortOrder: settings.sortOrder,
   sortable: settings.sortable,
-  syncUrl: props.syncUrl && !selecting.value,
+  syncUrl: binding.syncUrl,
   fields: () => [...requested.value],
   // The <Field>s declare during the first render, after this setup.
   immediate: false,
@@ -253,6 +278,17 @@ onMounted(() => {
   void list.reload()
 })
 
+if (browser) {
+  // Attached in onMounted, detached with the scope: on a switch the next view
+  // mounts before this one is gone, and must not be detached by it.
+  let detach: (() => void) | null = null
+  onMounted(() => {
+    detach = browser.attach({ reload: list.reload })
+  })
+  onScopeDispose(() => detach?.())
+  watch(loading, (busy) => browser.setLoading(busy), { immediate: true })
+}
+
 /** Placeholder records: what the <Field>s mount on to declare, and the first
     paint at the grid's real height. */
 const skeletonRecords = Array.from({ length: 6 }, (_, i) => ({ id: `skeleton-${i}` }) as R)
@@ -260,14 +296,16 @@ const skeletonRecords = Array.from({ length: 6 }, (_, i) => ({ id: `skeleton-${i
 const displayed = computed<R[]>(() => (isInitialLoad.value ? skeletonRecords : rows.value))
 
 // What a form opened from here walks with its previous / next buttons.
-usePublishedRecordSet(props.syncUrl && !selecting.value, () =>
+usePublishedRecordSet(binding.syncUrl, () =>
   isInitialLoad.value ? null : rows.value.map((record) => String(record.id)),
 )
 
 // On `loading` going false rather than on `total`: a reload landing on the same
 // count must still be reported.
 watch(loading, (busy) => {
-  if (!busy && !error.value) emit('loaded', total.value)
+  if (busy || error.value) return
+  emit('loaded', total.value)
+  browser?.setTotal(total.value)
 })
 
 /** The grid's dimming, only for a request still running after 300 ms -- the
@@ -285,9 +323,10 @@ const pagerShown = computed(() => showPaginator(props.paginator, total.value, pa
 
 const selected = shallowRef<Selection<R>>(new Map())
 
-// The caller's ids are the truth; records already seen are kept to label them.
+// The caller's ids are the truth -- the container's, else the v-model's;
+// records already seen are kept to label them.
 watch(
-  () => props.selection,
+  () => (browser ? browser.selection.value : props.selection),
   (ids) => {
     const mine = selectedIds(selected.value)
     if (ids.length === mine.length && ids.every((id, i) => String(id) === mine[i])) return
@@ -297,7 +336,7 @@ watch(
 )
 
 /** "Select all" was clicked: every record of the query -- see ListView's. */
-const allSelected = ref(false)
+const allSelected = browser?.allSelected ?? ref(false)
 
 const selectionState = computed<SelectionState>(() => ({
   all: allSelected.value,
@@ -310,6 +349,7 @@ function isSelected(record: R): boolean {
 
 function setSelected(next: Selection<R>): void {
   selected.value = next
+  if (browser) browser.selection.value = selectedIds(next)
   emit('update:selection', selectedIds(next))
   emit('selection-rows', selectedRows(next))
 }
@@ -366,16 +406,20 @@ async function runAction(action: RecordAction<R>, record: R): Promise<void> {
 
 // ----------------------------------------------------------- selection bar
 
-/** The bar replaces the header from the first checked card to the last. */
-const barShown = computed(
+/** Something checked to act on -- not a picker's value. */
+const selectionActive = computed(
   () => props.selectable && !selecting.value && (allSelected.value || selected.value.size > 0),
 )
+
+/** The bar replaces the header from the first checked card to the last --
+    unless a container draws it. */
+const barShown = computed(() => selectionActive.value && binding.ownsBars)
 
 // A selection belongs to the query it was made in: see ListView.
 watch(
   () => JSON.stringify(normaliseFilters(list.requestFilters())),
   () => {
-    if (barShown.value) clearSelection()
+    if (selectionActive.value) clearSelection()
   },
 )
 
@@ -435,7 +479,7 @@ defineExpose({ reload: list.reload, reset: list.reset })
       @select-all="selectAll"
       @menu="selectionMenuRef?.toggle($event)"
     />
-    <slot v-else name="header" :loading="loading" :reload="list.reload" />
+    <slot v-else-if="binding.ownsBars" name="header" :loading="loading" :reload="list.reload" />
 
     <Message v-if="error" severity="error" :closable="false">
       <div class="card-view__error">

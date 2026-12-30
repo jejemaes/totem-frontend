@@ -17,7 +17,11 @@
  *   same filters as the list, from the same query string.
  *
  * Like every view it knows no route and no resource: `fetchGroups` is a
- * callback, so a Dialog could mount it as is.
+ * callback, so a Dialog could mount it as is. Under a container
+ * (RECORD_BROWSER, records/context.ts) the filters and the URL are the
+ * container's, and so is the filter bar: `#header` is then ignored. A chart
+ * has no selection, and counts groups rather than records: it never reports
+ * a total to the container.
  *
  * chart.js is not imported here: primevue/chart loads it with a dynamic
  * import on first draw, so it lands in a chunk of its own and the login page
@@ -30,12 +34,26 @@ import MultiSelect from 'primevue/multiselect'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import Skeleton from 'primevue/skeleton'
-import { computed, onMounted, onScopeDispose, provide, ref, shallowReactive, watch } from 'vue'
+import {
+  computed,
+  inject,
+  onMounted,
+  onScopeDispose,
+  provide,
+  ref,
+  shallowReactive,
+  watch,
+} from 'vue'
 
 import { MAX_DIMENSIONS } from '@/api/groupBy'
 import type { ListFilters } from '@/api/list'
 import FieldDeclarations from '@/components/list/FieldDeclarations.vue'
 import { createDelayedFlag } from '@/components/list/delayedFlag'
+import {
+  bindRecordView,
+  RECORD_BROWSER,
+  type RecordBrowserContext,
+} from '@/components/records/context'
 import { useResourceGroups, type GroupFetcher } from '@/composables/useResourceGroups'
 import { useTheme } from '@/composables/useTheme'
 
@@ -212,16 +230,25 @@ const typeOptions = computed(() =>
 
 // --------------------------------------------------------------------- data
 
+/** The container above, if any -- typed by the key for any filters, hence the cast. */
+const browser = inject(RECORD_BROWSER, null) as RecordBrowserContext<F> | null
+
+/** Its word over the props, read once. A chart is always in display mode. */
+const binding = bindRecordView(
+  { filters: props.filters, syncUrl: props.syncUrl, mode: 'display' },
+  browser,
+)
+
 const chart = useResourceGroups<F>({
   fetchGroups: props.fetchGroups,
-  filters: props.filters,
+  filters: binding.filters,
   // NOT the type: a bar and a pie draw the same groups.
   selection: () => ({
     dimensions: prefs.value.dimensions,
     measures: prefs.value.measures,
     ordering: prefs.value.ordering,
   }),
-  syncUrl: props.syncUrl,
+  syncUrl: binding.syncUrl,
   // The fields are only known once the <Field>s below have run their setup,
   // i.e. after this one: the first request leaves in onMounted.
   immediate: false,
@@ -232,6 +259,16 @@ const { groups, shown, total, loading, error, isInitialLoad } = chart
 onMounted(() => {
   void chart.reload()
 })
+
+if (browser) {
+  // Attached in onMounted, detached with the scope: see ListView.
+  let detach: (() => void) | null = null
+  onMounted(() => {
+    detach = browser.attach({ reload: chart.reload })
+  })
+  onScopeDispose(() => detach?.())
+  watch(loading, (busy) => browser.setLoading(busy), { immediate: true })
+}
 
 watch(loading, (busy) => {
   if (!busy && !error.value) emit('loaded', total.value)
@@ -300,7 +337,7 @@ defineExpose({ reload: chart.reload })
     <!-- The declarations: mounted so they register, never shown. -->
     <div hidden><FieldDeclarations><slot /></FieldDeclarations></div>
 
-    <slot name="header" :loading="loading" :reload="chart.reload" />
+    <slot v-if="binding.ownsBars" name="header" :loading="loading" :reload="chart.reload" />
 
     <div class="chart-view__controls">
       <MultiSelect
