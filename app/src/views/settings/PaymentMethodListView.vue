@@ -10,15 +10,13 @@
  * `resequence`) and the drop renumbers it from 1.
  */
 import Button from 'primevue/button'
-import Message from 'primevue/message'
 import Tag from 'primevue/tag'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { FilterFields } from '@/components/filters/filters'
-import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import { useFilter } from '@/composables/useFilter'
@@ -49,9 +47,8 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-/** Computeds, not bare `can()` calls: see ContactListView. */
+/** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.paymentmethod.update'))
-const canDelete = computed(() => can('totem.paymentmethod.delete'))
 
 /**
  * The resequence route, handed to <ListView> only when a drop can be saved:
@@ -96,32 +93,23 @@ const { filters, setFilters, updateFilters, activeFilters } = useFilter<PaymentM
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-const deleteError = ref<string | null>(null)
-
 /**
  * A method used by a payment cannot be removed: that FK is
- * `on_delete=PROTECT`. The refusal is shown as-is -- the backend names the
- * reason better than a generic message would.
+ * `on_delete=PROTECT`. The refusal lands in ListView's banner, as-is.
  */
-async function remove(row: PaymentMethodRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deletePaymentMethod(row.id)
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This payment method could not be deleted.'
-  }
-}
+const ACTIONS: RecordAction<PaymentMethodRow>[] = [
+  deleteAction<PaymentMethodRow>({
+    permission: 'totem.paymentmethod.delete',
+    header: 'Delete this payment method?',
+    message: (method) => `“${method.code} · ${method.name}” will be deleted.`,
+    remove: (method) => deletePaymentMethod(method.id),
+  }),
+]
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
-  <Message v-if="deleteError" severity="error" :closable="false" class="page__message">
-    {{ deleteError }}
-  </Message>
-
   <ListView
     ref="list"
     :fetch-page="listPaymentMethods"
@@ -133,6 +121,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     :resequence="resequence"
     storage-key="payment-methods"
     :extra-fields="['code', 'name']"
+    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
     <template #header="{ loading, reload }">
@@ -195,12 +184,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
         severity="secondary"
         aria-label="Edit"
         @click="emit('open', row.id)"
-      />
-      <DeleteButton
-        v-if="canDelete"
-        label="Delete this payment method?"
-        :message="`“${row.code} · ${row.name}” will be deleted.`"
-        @confirm="remove(row)"
       />
     </template>
   </ListView>
