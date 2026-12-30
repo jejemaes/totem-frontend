@@ -13,13 +13,15 @@
  * spans pages, and the records of a page never shown were never loaded -- no
  * `condition` can be asked of them, no array of them can be built. A filter
  * is also what the backend's bulk routes take (`POST /expenses/confirm/` reads
- * the list's own filter schema), and what "every record matching the
- * filters" would be, the day a selection can say so.
+ * the list's own filter schema), and the only way to say "every record
+ * matching the search", which no list of ids can.
  *
  * Only the DECLARATION is shared here. How an action is drawn (a menu entry, a
  * button) and what happens around its run (a busy flag, a refusal, a reload)
  * belong to its container and to `useActionRunner`.
  */
+
+import type { ListFilters } from '@/api/list'
 
 /** What every action declares, whatever it is handed. */
 interface ActionBase {
@@ -79,15 +81,18 @@ export interface ActionSeparator {
 export type ActionEntry<R = Record<string, unknown>> = RecordAction<R> | ActionSeparator
 
 /**
- * The records of a selection, as the list filter that matches them: their ids,
- * the backend's multi-valued `id` filter (`MultiValue`, core/api/filters.py)
- * that every list route declares. A type alias, so it is a `ListFilters` and
- * goes to `bodyFilters` as is.
- */
-export type SelectionFilter = { id: string[] }
-
-/**
  * One action on a list's selection: the cog of the selection bar.
+ *
+ * `run` is handed the selection as the LIST'S OWN FILTER TYPE `F` -- the
+ * request's shape, ready for `bodyFilters` -- built by the view
+ * (actions/selectionBar.ts) from the criteria that make up the list:
+ *
+ * - its DOMAIN, the filters the screen fixed and the user cannot change (the
+ *   account of an account's movements) -- ALWAYS there;
+ * - rows checked one by one: their ids, the backend's multi-valued `id`
+ *   filter (`MultiValue`, core/api/filters.py) every list route declares;
+ * - "Select all": instead of ids, the filters the list's requests carry --
+ *   the search and the Filters dialog, whether typed or restored from the URL.
  *
  * No `condition`: it would have to be asked of records never loaded. An
  * action that only applies to some states is offered anyway, and the backend
@@ -95,11 +100,11 @@ export type SelectionFilter = { id: string[] }
  * the view's banner. No answered record either: a page of them is reloaded
  * through `reload`.
  */
-export interface SelectionAction extends ActionBase {
-  run(filter: SelectionFilter): Promise<void> | void
+export interface SelectionAction<F extends ListFilters = ListFilters> extends ActionBase {
+  run(filter: F): Promise<void> | void
 }
 
-export type SelectionEntry = SelectionAction | ActionSeparator
+export type SelectionEntry<F extends ListFilters = ListFilters> = SelectionAction<F> | ActionSeparator
 
 export function isSeparator<A extends object>(entry: A | ActionSeparator): entry is ActionSeparator {
   return 'separator' in entry && entry.separator === true
@@ -156,11 +161,11 @@ export function visibleActions<R>(
  * The entries of a selection bar's cog: its permission is the only thing a
  * selection action can be hidden by -- see `SelectionAction`.
  */
-export function visibleSelectionActions(
-  entries: readonly SelectionEntry[],
+export function visibleSelectionActions<F extends ListFilters>(
+  entries: readonly SelectionEntry<F>[],
   can: (permission: string) => boolean,
-): SelectionEntry[] {
-  return keepEntries<SelectionAction>(
+): SelectionEntry<F>[] {
+  return keepEntries<SelectionAction<F>>(
     entries,
     (entry) => entry.permission === undefined || can(entry.permission),
   )

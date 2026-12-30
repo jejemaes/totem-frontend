@@ -16,8 +16,9 @@
  *   in a Dialog;
  * - `selectable`: the same checkboxes on a list still in display mode. While
  *   any row is checked, the `#header` (the filter bar) gives way to a
- *   <SelectionBar>: a counter that clears the selection, and a cog running
- *   the `selection-actions` on it -- see actions/actions.ts.
+ *   <SelectionBar>: a counter that clears the selection, "Select all" taking
+ *   the whole query, and a cog running the `selection-actions` on it -- see
+ *   actions/actions.ts.
  *
  * Like every view, it knows no route and no resource: `fetchPage` and
  * `resequence` are callbacks, so the layering rule holds and a Dialog can
@@ -41,11 +42,15 @@ import {
 } from 'vue'
 
 import { ApiError } from '@/api/client'
-import { MAX_PAGE_SIZE, type ListFilters } from '@/api/list'
+import { MAX_PAGE_SIZE, normaliseFilters, type ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
 import type { SelectionAction, SelectionEntry } from '@/components/actions/actions'
 import SelectionBar from '@/components/actions/SelectionBar.vue'
-import { selectionFilter, selectionMenuItems } from '@/components/actions/selectionBar'
+import {
+  selectionFilter,
+  selectionMenuItems,
+  type SelectionState,
+} from '@/components/actions/selectionBar'
 import { useActionRunner } from '@/composables/useActionRunner'
 import { usePublishedRecordSet } from '@/composables/usePublishedRecordSet'
 import { useResourceList, type ListFetcher } from '@/composables/useResourceList'
@@ -85,6 +90,13 @@ const props = withDefaults(
     fetchPage: ListFetcher<R, F>
     /** From useFilter. Any change returns to page 1. */
     filters?: F
+    /**
+     * The filters the screen fixes and the user cannot change -- the account
+     * of an account's movements. Sent with every request, over `filters`,
+     * never in the URL, and part of what a selection action is handed: see
+     * useResourceList's `domain`.
+     */
+    domain?: ListFilters
     /** The initial sort; the backend's own default ordering, ideally. */
     sortField?: string | null
     sortOrder?: 1 | -1
@@ -107,7 +119,7 @@ const props = withDefaults(
      */
     selectable?: boolean
     /** The cog of the selection bar: what can be run on the selected rows. */
-    selectionActions?: readonly SelectionEntry[]
+    selectionActions?: readonly SelectionEntry<F>[]
     /** The selected ids: selection mode, or `selectable`. */
     selection?: readonly (string | number)[]
     /** Where the column choice is kept. Absent: not kept at all. */
@@ -143,6 +155,7 @@ const props = withDefaults(
   }>(),
   {
     filters: undefined,
+    domain: undefined,
     sortField: null,
     sortOrder: 1,
     sortable: undefined,
@@ -250,6 +263,7 @@ const orderable = computed(() => Boolean(props.resequence) && props.mode === 'di
 const list = useResourceList<R, F>({
   fetchPage: props.fetchPage,
   filters: props.filters,
+  domain: () => props.domain ?? {},
   // EVERY row when orderable: the new order has to be sent whole -- unless the
   // route takes the page's offset.
   pageSize: props.resequence && !props.resequencePaged ? MAX_PAGE_SIZE : props.pageSize,
@@ -376,7 +390,20 @@ usePublishedRecordSet(props.syncUrl && props.mode === 'display', () =>
   isInitialLoad.value ? null : (ordered.value ?? rows.value).map((row) => String(row.id)),
 )
 
-const pageSelected = computed<R[]>(() => pageSelection(selected.value, rows.value))
+/**
+ * "Select all" was clicked: every record of the query, ids unknown -- the
+ * pages never shown were never loaded. `selected` is empty meanwhile.
+ */
+const allSelected = ref(false)
+
+const selectionState = computed<SelectionState>(() => ({
+  all: allSelected.value,
+  ids: selectedIds(selected.value),
+}))
+
+const pageSelected = computed<R[]>(() =>
+  allSelected.value ? rows.value : pageSelection(selected.value, rows.value),
+)
 
 /** The checkbox column: selection mode, or a selectable list. */
 const checkable = computed(
@@ -391,14 +418,46 @@ function setSelected(next: Selection<R>): void {
 
 function onSelectionChange(checked: R[] | R | null): void {
   const checkedRows = Array.isArray(checked) ? checked : checked ? [checked] : []
-  setSelected(applyPageSelection(selected.value, rows.value, checkedRows))
+  // A box unchecked under "all" leaves it, keeping this page's checked rows:
+  // the ids of the other pages were never known, there is nothing to keep.
+  const base = allSelected.value ? new Map<string, R | null>() : selected.value
+  allSelected.value = false
+  setSelected(applyPageSelection(base, rows.value, checkedRows))
+}
+
+function clearSelection(): void {
+  allSelected.value = false
+  setSelected(new Map())
+}
+
+/** `v-model:selection` then reads `[]`: it carries picked ids, and there are none. */
+function selectAll(): void {
+  allSelected.value = true
+  setSelected(new Map())
 }
 
 // ----------------------------------------------------------- selection bar
 
 /** The bar replaces the header from the first checked row to the last. */
 const barShown = computed(
-  () => props.selectable && props.mode === 'display' && selected.value.size > 0,
+  () =>
+    props.selectable &&
+    props.mode === 'display' &&
+    (allSelected.value || selected.value.size > 0),
+)
+
+/**
+ * A selection belongs to the query it was made in. The bar hides the filters,
+ * but the URL can still change them (Back), and so can the domain: "all" would
+ * then mean other records than the counter says, and picked rows would act
+ * outside what is shown. Not in selection mode, whose selection is a VALUE the
+ * user builds across searches.
+ */
+watch(
+  () => JSON.stringify(normaliseFilters(list.requestFilters())),
+  () => {
+    if (barShown.value) clearSelection()
+  },
 )
 
 const runner = useActionRunner()
@@ -406,14 +465,16 @@ const actionError = runner.error
 const running = runner.running
 
 /**
- * On the WHOLE selection, other pages included: the counter said that many.
+ * On the WHOLE selection -- other pages included, or the whole query on "all":
+ * the counter said that many.
  * Cleared once the run succeeds -- the set has been acted on, and its ids may
  * no longer exist (a delete) or match what the user picked them for.
  */
-async function runSelectionAction(action: SelectionAction): Promise<void> {
-  const outcome = await runner.execute(action, selectionFilter(selectedIds(selected.value)))
+async function runSelectionAction(action: SelectionAction<F>): Promise<void> {
+  const filter = selectionFilter(selectionState.value, list.requestFilters(), props.domain)
+  const outcome = await runner.execute(action, filter)
   if (outcome.status !== 'done') return
-  setSelected(new Map())
+  clearSelection()
   if (action.reload) void list.reload()
 }
 
@@ -494,10 +555,12 @@ defineExpose({ reload: list.reload, reset: list.reset })
       <template v-if="$slots.header || barShown" #header>
         <SelectionBar
           v-if="barShown"
-          :count="selected.size"
+          :selection="selectionState"
+          :total="total"
           :actions="selectionItems.length > 0"
           :busy="running !== null"
-          @clear="setSelected(new Map())"
+          @clear="clearSelection"
+          @select-all="selectAll"
           @menu="selectionMenu?.toggle($event)"
         />
         <slot v-else name="header" :loading="loading" :reload="list.reload" />

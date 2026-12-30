@@ -21,7 +21,7 @@ import Message from 'primevue/message'
 import { computed, ref, useTemplateRef } from 'vue'
 
 import { ApiError } from '@/api/client'
-import type { ListQuery, Page } from '@/api/list'
+import type { ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
 import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
@@ -31,7 +31,6 @@ import {
   DOCUMENT_TAG_SORTABLE,
   listDocumentTags,
   resequenceDocumentTags,
-  type DocumentTagFilters,
   type DocumentTagRow,
 } from '@/resources/documentTags'
 
@@ -51,16 +50,8 @@ const canCreate = computed(() => can('totem.documenttag.create'))
 const canUpdate = computed(() => can('totem.documenttag.update'))
 const canDelete = computed(() => can('totem.documenttag.delete'))
 
-/** The fetcher with the category forced in. */
-function fetchPage(
-  query: ListQuery<DocumentTagFilters>,
-  signal: AbortSignal,
-): Promise<Page<DocumentTagRow>> {
-  return listDocumentTags(
-    { ...query, filters: { ...query.filters, category: props.categoryId } },
-    signal,
-  )
-}
+/** The category: the list's domain, sent with every request. */
+const domain = computed<ListFilters>(() => ({ category: props.categoryId }))
 
 /**
  * The resequence route, handed to <ListView> only when a drop can be saved:
@@ -114,7 +105,8 @@ async function remove(row: DocumentTagRow): Promise<void> {
 
     <ListView
       ref="list"
-      :fetch-page="fetchPage"
+      :fetch-page="listDocumentTags"
+      :domain="domain"
       sort-field="sequence"
       :sortable="DOCUMENT_TAG_SORTABLE"
       :page-size="pageSize"

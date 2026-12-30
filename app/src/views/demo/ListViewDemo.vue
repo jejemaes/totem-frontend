@@ -40,6 +40,8 @@ type DemoRow = {
 type DemoFilters = {
   search?: string | null
   active?: boolean | string | null
+  /** What a selection action is handed for rows picked one by one. */
+  id?: string[] | null
 }
 
 const COUNTRIES = [
@@ -88,6 +90,19 @@ function compare(a: unknown, b: unknown): number {
   return a < b ? -1 : 1
 }
 
+/** The filters as the backend applies them -- the requests' and the actions'. */
+function applyFilters(rows: DemoRow[], filters: DemoFilters | undefined): DemoRow[] {
+  const search = String(filters?.search ?? '').trim().toLowerCase()
+  if (search) rows = rows.filter((row) => `${row.name} ${row.code}`.toLowerCase().includes(search))
+  const active = filters?.active
+  if (active !== null && active !== undefined && active !== '') {
+    rows = rows.filter((row) => row.active === (active === true || active === 'true'))
+  }
+  const ids = filters?.id
+  if (ids?.length) rows = rows.filter((row) => ids.includes(row.id))
+  return rows
+}
+
 /** The same contract as a resource's `listXxx()`, over an array. */
 function fakeFetch(source: () => DemoRow[], shown: boolean) {
   return (query: ListQuery<DemoFilters>, signal: AbortSignal): Promise<Page<DemoRow>> => {
@@ -99,13 +114,7 @@ function fakeFetch(source: () => DemoRow[], shown: boolean) {
           reject(new Error('The demo store refused this request.'))
           return
         }
-        let rows = [...source()]
-        const search = String(query.filters?.search ?? '').trim().toLowerCase()
-        if (search) rows = rows.filter((row) => `${row.name} ${row.code}`.toLowerCase().includes(search))
-        const active = query.filters?.active
-        if (active !== null && active !== undefined && active !== '') {
-          rows = rows.filter((row) => row.active === (active === true || active === 'true'))
-        }
+        const rows = applyFilters([...source()], query.filters)
         if (query.ordering) {
           const desc = query.ordering.startsWith('-')
           const key = query.ordering.replace(/^-/, '') as keyof DemoRow
@@ -157,21 +166,26 @@ const selection = ref<string[]>(['row-2', 'row-15'])
 const selectedNames = ref<string[]>([])
 const opened = ref<string | null>(null)
 
-/** Handed the FILTER, never the rows: the ids, other pages included. */
-const SELECTION_ACTIONS: SelectionEntry[] = [
+/**
+ * Handed the FILTER, never the rows: `{ id }` for rows picked one by one, the
+ * search and the Filters dialog on "Select all". Printed, then resolved the
+ * way the backend would.
+ */
+const SELECTION_ACTIONS: SelectionEntry<DemoFilters>[] = [
   {
     key: 'archive',
     label: 'Archive',
     icon: 'pi pi-inbox',
     confirm: { header: 'Archive these kiosks?', message: 'Their status becomes "archived".' },
     reload: true,
-    run: ({ id }) =>
+    run: (filter) =>
       new Promise<void>((resolve) =>
         setTimeout(() => {
+          const ids = new Set(applyFilters(TABLE.value, filter).map((row) => row.id))
           TABLE.value = TABLE.value.map((row) =>
-            id.includes(row.id) ? { ...row, status: 'archived' } : row,
+            ids.has(row.id) ? { ...row, status: 'archived' } : row,
           )
-          opened.value = `Archive ${id.join(', ')}`
+          opened.value = `Archive ${ids.size} kiosks — handed ${JSON.stringify(filter)}`
           resolve()
         }, 400),
       ),

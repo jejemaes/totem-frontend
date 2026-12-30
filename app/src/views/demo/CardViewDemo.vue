@@ -37,6 +37,8 @@ type DemoDocument = {
 type DemoFilters = {
   search?: string | null
   state?: string | null
+  /** What a selection action is handed for cards picked one by one. */
+  id?: string[] | null
 }
 
 const AUTHORS = [
@@ -83,6 +85,17 @@ function makeDocument(index: number): DemoDocument {
 
 const TABLE: DemoDocument[] = Array.from({ length: 29 }, (_, i) => makeDocument(i))
 
+/** The filters as the backend applies them -- the requests' and the actions'. */
+function applyFilters(rows: DemoDocument[], filters: DemoFilters | undefined): DemoDocument[] {
+  const search = String(filters?.search ?? '').trim().toLowerCase()
+  if (search) rows = rows.filter((row) => row.name.toLowerCase().includes(search))
+  const state = filters?.state
+  if (state) rows = rows.filter((row) => row.state === state)
+  const ids = filters?.id
+  if (ids?.length) rows = rows.filter((row) => ids.includes(row.id))
+  return rows
+}
+
 const lastQuery = ref('')
 const failNext = ref(false)
 
@@ -98,11 +111,7 @@ function fetchDocuments(
         reject(new Error('The demo store refused this request.'))
         return
       }
-      let rows = [...TABLE]
-      const search = String(query.filters?.search ?? '').trim().toLowerCase()
-      if (search) rows = rows.filter((row) => row.name.toLowerCase().includes(search))
-      const state = query.filters?.state
-      if (state) rows = rows.filter((row) => row.state === state)
+      const rows = applyFilters([...TABLE], query.filters)
       const start = (query.page - 1) * query.pageSize
       const page = rows.slice(start, start + query.pageSize)
       // `?fields=` honoured like the backend does: only the keys asked for.
@@ -181,13 +190,16 @@ const MENU: ActionEntry<DemoDocument>[] = [
   },
 ]
 
-/** Handed the FILTER, never the records: the ids, other pages included. */
-const SELECTION_ACTIONS: SelectionEntry[] = [
+/**
+ * Handed the FILTER, never the records: `{ id }` for cards picked one by one,
+ * the search and the Filters dialog on "Select all".
+ */
+const SELECTION_ACTIONS: SelectionEntry<DemoFilters>[] = [
   {
     key: 'export',
     label: 'Export',
     icon: 'pi pi-download',
-    run: ({ id }) => void (lastAction.value = `Export ${id.join(', ')}`),
+    run: (filter) => void (lastAction.value = `Export ${JSON.stringify(filter)}`),
   },
   { separator: true },
   {
@@ -196,11 +208,12 @@ const SELECTION_ACTIONS: SelectionEntry[] = [
     icon: 'pi pi-send',
     confirm: { header: 'Publish these documents?', message: 'They become visible to everyone.' },
     reload: true,
-    run: ({ id }) =>
+    run: (filter) =>
       new Promise<void>((resolve) =>
         setTimeout(() => {
-          for (const row of TABLE) if (id.includes(row.id)) row.state = 'published'
-          lastAction.value = `Publish ${id.join(', ')}`
+          const published = applyFilters(TABLE, filter)
+          for (const row of published) row.state = 'published'
+          lastAction.value = `Publish ${published.length} — handed ${JSON.stringify(filter)}`
           resolve()
         }, 400),
       ),

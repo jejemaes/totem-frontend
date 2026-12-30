@@ -24,7 +24,8 @@
  * - `selectable`: the same checkbox, top left, on a grid still in display
  *   mode -- a click still opens the record. While anything is selected, the
  *   `#header` (the filter bar) gives way to a <SelectionBar>: a counter that
- *   clears the selection, and a cog running the `selection-actions` on it.
+ *   clears the selection, "Select all" taking the whole query, and a cog
+ *   running the `selection-actions` on it.
  *
  * HOW `?fields=` IS KNOWN. A card <Field> renders inside a per-record slot, so
  * it only exists once there is a record -- and the request needs its key
@@ -47,7 +48,7 @@ import Message from 'primevue/message'
 import Paginator from 'primevue/paginator'
 import { computed, onMounted, onScopeDispose, provide, ref, shallowRef, watch } from 'vue'
 
-import type { ListFilters } from '@/api/list'
+import { normaliseFilters, type ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
 import type {
   ActionEntry,
@@ -56,7 +57,11 @@ import type {
   SelectionEntry,
 } from '@/components/actions/actions'
 import SelectionBar from '@/components/actions/SelectionBar.vue'
-import { selectionFilter, selectionMenuItems } from '@/components/actions/selectionBar'
+import {
+  selectionFilter,
+  selectionMenuItems,
+  type SelectionState,
+} from '@/components/actions/selectionBar'
 import { createDelayedFlag } from '@/components/list/delayedFlag'
 import type { ListRow } from '@/components/list/fields/types'
 import {
@@ -89,6 +94,8 @@ const props = withDefaults(
     fetchPage: ListFetcher<R, F>
     /** From useFilter. Any change returns to page 1. */
     filters?: F
+    /** The filters the screen fixes and the user cannot change: see ListView's. */
+    domain?: ListFilters
     /** The sort -- fixed: a card grid has no header to click. */
     sortField?: string | null
     sortOrder?: 1 | -1
@@ -111,7 +118,7 @@ const props = withDefaults(
      */
     selectable?: boolean
     /** The cog of the selection bar: what can be run on the selected records. */
-    selectionActions?: readonly SelectionEntry[]
+    selectionActions?: readonly SelectionEntry<F>[]
     /** The selected ids: selection mode, or `selectable`. */
     selection?: readonly (string | number)[]
     /** The "⋮" menu of each card. Absent or empty: no button at all. */
@@ -132,6 +139,7 @@ const props = withDefaults(
   }>(),
   {
     filters: undefined,
+    domain: undefined,
     sortField: null,
     sortOrder: 1,
     sortable: undefined,
@@ -204,6 +212,7 @@ const checkable = computed(() => selecting.value || props.selectable)
 const list = useResourceList<R, F>({
   fetchPage: props.fetchPage,
   filters: props.filters,
+  domain: () => props.domain ?? {},
   pageSize: props.pageSize,
   sortField: props.sortField,
   sortOrder: props.sortOrder,
@@ -264,8 +273,16 @@ watch(
   { immediate: true },
 )
 
+/** "Select all" was clicked: every record of the query -- see ListView's. */
+const allSelected = ref(false)
+
+const selectionState = computed<SelectionState>(() => ({
+  all: allSelected.value,
+  ids: selectedIds(selected.value),
+}))
+
 function isSelected(record: R): boolean {
-  return selected.value.has(rowKey(record))
+  return allSelected.value || selected.value.has(rowKey(record))
 }
 
 function setSelected(next: Selection<R>): void {
@@ -275,11 +292,25 @@ function setSelected(next: Selection<R>): void {
 }
 
 function toggleSelected(record: R): void {
-  const onPage = pageSelection(selected.value, rows.value)
+  // Under "all", a toggle leaves it, keeping this page's other cards: the ids
+  // of the other pages were never known.
+  const base = allSelected.value ? new Map<string, R | null>() : selected.value
+  const onPage = allSelected.value ? rows.value : pageSelection(selected.value, rows.value)
   const checked = isSelected(record)
     ? onPage.filter((row) => rowKey(row) !== rowKey(record))
     : [...onPage, record]
-  setSelected(applyPageSelection(selected.value, rows.value, checked))
+  allSelected.value = false
+  setSelected(applyPageSelection(base, rows.value, checked))
+}
+
+function clearSelection(): void {
+  allSelected.value = false
+  setSelected(new Map())
+}
+
+function selectAll(): void {
+  allSelected.value = true
+  setSelected(new Map())
 }
 
 // ------------------------------------------------------------- click, menu
@@ -313,17 +344,29 @@ async function runAction(action: RecordAction<R>, record: R): Promise<void> {
 // ----------------------------------------------------------- selection bar
 
 /** The bar replaces the header from the first checked card to the last. */
-const barShown = computed(() => props.selectable && !selecting.value && selected.value.size > 0)
+const barShown = computed(
+  () => props.selectable && !selecting.value && (allSelected.value || selected.value.size > 0),
+)
+
+// A selection belongs to the query it was made in: see ListView.
+watch(
+  () => JSON.stringify(normaliseFilters(list.requestFilters())),
+  () => {
+    if (barShown.value) clearSelection()
+  },
+)
 
 /**
- * On the WHOLE selection, other pages included: the counter said that many.
+ * On the WHOLE selection -- other pages included, or the whole query on "all":
+ * the counter said that many.
  * Cleared once the run succeeds -- the set has been acted on, and its ids may
  * no longer exist (a delete) or match what the user picked them for.
  */
-async function runSelectionAction(action: SelectionAction): Promise<void> {
-  const outcome = await runner.execute(action, selectionFilter(selectedIds(selected.value)))
+async function runSelectionAction(action: SelectionAction<F>): Promise<void> {
+  const filter = selectionFilter(selectionState.value, list.requestFilters(), props.domain)
+  const outcome = await runner.execute(action, filter)
   if (outcome.status !== 'done') return
-  setSelected(new Map())
+  clearSelection()
   if (action.reload) void list.reload()
 }
 
@@ -359,10 +402,12 @@ defineExpose({ reload: list.reload, reset: list.reset })
   <div class="card-view">
     <SelectionBar
       v-if="barShown"
-      :count="selected.size"
+      :selection="selectionState"
+      :total="total"
       :actions="selectionItems.length > 0"
       :busy="running !== null"
-      @clear="setSelected(new Map())"
+      @clear="clearSelection"
+      @select-all="selectAll"
       @menu="selectionMenuRef?.toggle($event)"
     />
     <slot v-else name="header" :loading="loading" :reload="list.reload" />

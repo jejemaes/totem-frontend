@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { SelectionAction, SelectionEntry } from './actions'
-import { selectionFilter, selectionLabel, selectionMenuItems } from './selectionBar'
+import {
+  selectAllOffer,
+  selectionCount,
+  selectionFilter,
+  selectionLabel,
+  selectionMenuItems,
+} from './selectionBar'
 
 const ALL = (): boolean => true
 
@@ -10,18 +16,47 @@ function action(key: string, extra: Partial<SelectionAction> = {}): SelectionAct
 }
 
 describe('selectionFilter', () => {
-  it('carries every id, as strings, in a copy', () => {
-    const ids = ['a', 2]
-    const filter = selectionFilter(ids)
-    expect(filter).toEqual({ id: ['a', '2'] })
-    expect(filter.id).not.toBe(ids)
+  const request = { search: 'rent', status: ['draft'], account: 'mine' }
+  const domain = { account: 'mine' }
+
+  it('hands picked rows as their ids, under the domain, without the search', () => {
+    expect(selectionFilter({ all: false, ids: ['a', 2] }, request, domain)).toEqual({
+      account: 'mine',
+      id: ['a', '2'],
+    })
+  })
+
+  it('hands the ids alone on a list with no domain', () => {
+    expect(selectionFilter({ all: false, ids: ['a'] }, { search: 'x' })).toEqual({ id: ['a'] })
+  })
+
+  it('hands "all" as the request filters, domain included, in a copy', () => {
+    const filter = selectionFilter({ all: true, ids: [] }, request, domain)
+    expect(filter).toEqual(request)
+    expect(filter).not.toBe(request)
   })
 })
 
-describe('selectionLabel', () => {
-  it('counts the selection', () => {
-    expect(selectionLabel(1)).toBe('1 selected')
-    expect(selectionLabel(12)).toBe('12 selected')
+describe('selectionCount and selectionLabel', () => {
+  it('counts the picked rows', () => {
+    expect(selectionCount({ all: false, ids: ['a'] }, 57)).toBe(1)
+    expect(selectionLabel({ all: false, ids: ['a', 'b'] }, 57)).toBe('2 selected')
+  })
+
+  it('counts the whole list on "all"', () => {
+    expect(selectionCount({ all: true, ids: [] }, 57)).toBe(57)
+    expect(selectionLabel({ all: true, ids: [] }, 57)).toBe('All 57 selected')
+  })
+})
+
+describe('selectAllOffer', () => {
+  it('offers the whole list while some of it is left', () => {
+    expect(selectAllOffer({ all: false, ids: ['a'] }, 57)).toBe(57)
+  })
+
+  it('offers nothing once everything is selected, either way', () => {
+    expect(selectAllOffer({ all: true, ids: [] }, 57)).toBeNull()
+    expect(selectAllOffer({ all: false, ids: ['a', 'b'] }, 2)).toBeNull()
   })
 })
 
