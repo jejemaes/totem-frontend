@@ -32,7 +32,7 @@ import { humanizeField, useActionRunner } from '@/composables/useActionRunner'
 import { useLeaveConfirmation } from '@/composables/useLeaveConfirmation'
 
 import { createViewSlot } from './recordBrowser'
-import { afterRun, confirmsLeave } from './recordEditor'
+import { afterRun, confirmsLeave, removalsLast } from './recordEditor'
 
 const props = withDefaults(
   defineProps<{
@@ -72,11 +72,14 @@ const declared = computed<ActionEntry<object>[]>(() => [
   ...props.actions,
 ])
 
-/** In a computed: `can()` instantiates the store. None on a create: no record yet. */
+/**
+ * In a computed: `can()` instantiates the store. None on a create: no record
+ * yet. A Delete last, whoever declared it (`removalsLast`).
+ */
 const buttons = computed<RecordAction<object>[]>(() => {
   const record = form.value?.record.value
   if (!record || form.value?.isNew.value) return []
-  return visibleButtons(declared.value, [record], can)
+  return removalsLast(visibleButtons(declared.value, [record], can))
 })
 
 const dirty = computed(() => form.value?.dirty.value ?? false)
