@@ -29,7 +29,9 @@
  * `resequence` are callbacks, so the layering rule holds and a Dialog can
  * mount it as is. A `source` (records/recordSource.ts) hands it the fetch,
  * the sort, the extra fields and both kinds of actions in one prop; a prop
- * given beside it wins.
+ * given beside it wins. Under a container (RECORD_BROWSER, records/context.ts)
+ * the filters, the URL, the mode and the selection are the container's, and
+ * so are both bars: `#header` is then ignored.
  */
 import Button from 'primevue/button'
 import Column from 'primevue/column'
@@ -39,6 +41,7 @@ import Message from 'primevue/message'
 import Tooltip from 'primevue/tooltip'
 import {
   computed,
+  inject,
   onMounted,
   onScopeDispose,
   provide,
@@ -64,6 +67,11 @@ import {
   selectionMenuItems,
   type SelectionState,
 } from '@/components/actions/selectionBar'
+import {
+  bindRecordView,
+  RECORD_BROWSER,
+  type RecordBrowserContext,
+} from '@/components/records/context'
 import { resolveSource, type RecordSource } from '@/components/records/recordSource'
 import { useActionRunner } from '@/composables/useActionRunner'
 import { usePublishedRecordSet } from '@/composables/usePublishedRecordSet'
@@ -285,6 +293,15 @@ const menuColumns = computed(() => {
 
 // --------------------------------------------------------------------- data
 
+/** The container above, if any -- typed by the key for any filters, hence the cast. */
+const browser = inject(RECORD_BROWSER, null) as RecordBrowserContext<F> | null
+
+/** Its word over the props, read once: a list is not moved between containers. */
+const binding = bindRecordView(
+  { filters: props.filters, syncUrl: props.syncUrl, mode: props.mode },
+  browser,
+)
+
 /** The props a source stands for, merged with it once: neither is swapped
     under a mounted list. */
 const settings = resolveSource(props.source, {
@@ -297,11 +314,11 @@ const settings = resolveSource(props.source, {
   selectionActions: props.selectionActions,
 })
 
-const orderable = computed(() => Boolean(props.resequence) && props.mode === 'display')
+const orderable = computed(() => Boolean(props.resequence) && binding.mode === 'display')
 
 const list = useResourceList<R, F>({
   fetchPage: settings.fetchPage,
-  filters: props.filters,
+  filters: binding.filters,
   domain: () => props.domain ?? {},
   // EVERY row when orderable: the new order has to be sent whole -- unless the
   // route takes the page's offset.
@@ -309,7 +326,7 @@ const list = useResourceList<R, F>({
   sortField: props.resequence ? props.sequenceField : settings.sortField,
   sortOrder: settings.sortOrder,
   sortable: settings.sortable,
-  syncUrl: props.syncUrl && props.mode === 'display',
+  syncUrl: binding.syncUrl,
   fields: () =>
     requestedFields(declarations.value, columnState.value, [
       ...settings.extraFields,
@@ -326,13 +343,26 @@ onMounted(() => {
   void list.reload()
 })
 
+if (browser) {
+  // Attached in onMounted, detached with the scope: on a switch the next view
+  // mounts before this one is gone, and must not be detached by it.
+  let detach: (() => void) | null = null
+  onMounted(() => {
+    detach = browser.attach({ reload: list.reload })
+  })
+  onScopeDispose(() => detach?.())
+  watch(loading, (busy) => browser.setLoading(busy), { immediate: true })
+}
+
 /** Placeholder rows so the first paint has the table's real height. */
 const skeletonRows = Array.from({ length: 5 }, (_, i) => ({ id: `skeleton-${i}` }) as R)
 
 // On `loading` going false rather than on `total`: a reload landing on the same
 // count must still be reported.
 watch(loading, (busy) => {
-  if (!busy && !error.value) emit('loaded', total.value)
+  if (busy || error.value) return
+  emit('loaded', total.value)
+  browser?.setTotal(total.value)
 })
 
 /**
@@ -410,9 +440,10 @@ function onRowReorder(event: { value: R[] }): void {
 
 const selected = shallowRef<Selection<R>>(new Map())
 
-// The caller's ids are the truth; rows already seen are kept to label them.
+// The caller's ids are the truth -- the container's, else the v-model's; rows
+// already seen are kept to label them.
 watch(
-  () => props.selection,
+  () => (browser ? browser.selection.value : props.selection),
   (ids) => {
     const mine = selectedIds(selected.value)
     if (ids.length === mine.length && ids.every((id, i) => String(id) === mine[i])) return
@@ -425,7 +456,7 @@ const displayed = computed<R[]>(() => (isInitialLoad.value ? skeletonRows : (ord
 
 // What a form opened from here walks with its previous / next buttons: the
 // rows in the order they are SHOWN, a drag included.
-usePublishedRecordSet(props.syncUrl && props.mode === 'display', () =>
+usePublishedRecordSet(binding.syncUrl, () =>
   isInitialLoad.value ? null : (ordered.value ?? rows.value).map((row) => String(row.id)),
 )
 
@@ -433,7 +464,7 @@ usePublishedRecordSet(props.syncUrl && props.mode === 'display', () =>
  * "Select all" was clicked: every record of the query, ids unknown -- the
  * pages never shown were never loaded. `selected` is empty meanwhile.
  */
-const allSelected = ref(false)
+const allSelected = browser?.allSelected ?? ref(false)
 
 const selectionState = computed<SelectionState>(() => ({
   all: allSelected.value,
@@ -446,11 +477,12 @@ const pageSelected = computed<R[]>(() =>
 
 /** The checkbox column: selection mode, or a selectable list. */
 const checkable = computed(
-  () => props.mode === 'selection' || (props.selectable && props.mode === 'display'),
+  () => binding.mode === 'selection' || (props.selectable && binding.mode === 'display'),
 )
 
 function setSelected(next: Selection<R>): void {
   selected.value = next
+  if (browser) browser.selection.value = selectedIds(next)
   emit('update:selection', selectedIds(next))
   emit('selection-rows', selectedRows(next))
 }
@@ -477,13 +509,17 @@ function selectAll(): void {
 
 // ----------------------------------------------------------- selection bar
 
-/** The bar replaces the header from the first checked row to the last. */
-const barShown = computed(
+/** Something checked to act on -- not a picker's value. */
+const selectionActive = computed(
   () =>
     props.selectable &&
-    props.mode === 'display' &&
+    binding.mode === 'display' &&
     (allSelected.value || selected.value.size > 0),
 )
+
+/** The bar replaces the header from the first checked row to the last --
+    unless a container draws it. */
+const barShown = computed(() => selectionActive.value && binding.ownsBars)
 
 /**
  * A selection belongs to the query it was made in. The bar hides the filters,
@@ -495,7 +531,7 @@ const barShown = computed(
 watch(
   () => JSON.stringify(normaliseFilters(list.requestFilters())),
   () => {
-    if (barShown.value) clearSelection()
+    if (selectionActive.value) clearSelection()
   },
 )
 
@@ -536,7 +572,7 @@ const selectionItems = computed(() =>
  */
 const rowButtons = computed(() => {
   const buttons = new Map<string, RecordAction<R>[]>()
-  if (props.mode !== 'display' || !settings.recordActions.length) return buttons
+  if (binding.mode !== 'display' || !settings.recordActions.length) return buttons
   for (const row of rows.value) {
     buttons.set(String(row.id), visibleButtons(settings.recordActions, [row], can))
   }
@@ -625,7 +661,7 @@ defineExpose({ reload: list.reload, reset: list.reset })
       @sort="list.onSort"
       @row-reorder="onRowReorder"
     >
-      <template v-if="$slots.header || barShown" #header>
+      <template v-if="($slots.header && binding.ownsBars) || barShown" #header>
         <SelectionBar
           v-if="barShown"
           :selection="selectionState"
@@ -704,7 +740,7 @@ defineExpose({ reload: list.reload, reset: list.reset })
           />
         </template>
         <template #body="{ data }">
-          <div v-if="mode === 'display' && !isInitialLoad" class="list-view__buttons">
+          <div v-if="binding.mode === 'display' && !isInitialLoad" class="list-view__buttons">
             <slot name="actions" :row="data" />
             <!-- A row button defaults to `secondary`, not the primary colour a
                  form's column uses: a column of green icons down the table

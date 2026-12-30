@@ -44,7 +44,8 @@ app/                  # the Vue project -- package.json lives HERE, not at the r
       form/       Form.vue, FormView.vue, context.ts, FieldSwitch, FormColumns, FieldGroup,
                   fields/, widget/
       filters/    MultiRecordFilters.vue, filters.ts
-      records/    recordSource.ts (what a resource's record views share: RecordSource)
+      records/    recordSource.ts (what a resource's record views share: RecordSource),
+                  context.ts (RECORD_BROWSER: what a container hands the view it mounts)
       list/       ListView.vue, Field.vue, context.ts, ColumnMenu.vue, DeleteButton.vue, fields/
     composables/  useResourceList.ts, useResourceGroups.ts, useResourceForm.ts, useFilter.ts,
                   useActionRunner.ts, useTheme.ts
@@ -209,7 +210,9 @@ A colour is stored as a **palette index 0..15**, mirroring a backend check const
 
 The only DI mechanism is `provide`/`inject` with a typed `InjectionKey`: `FORM_CONTEXT`, and its
 counterparts `LIST_CONTEXT`, `CHART_CONTEXT` and `CARD_CONTEXT`, each provided by one component to
-the `<Field>`s of its slot -- plus `CARD_RECORD`, provided per card by `CardRecord.vue`. Pinia holds the
+the `<Field>`s of its slot -- plus `CARD_RECORD`, provided per card by `CardRecord.vue`, and
+`RECORD_BROWSER` (`components/records/context.ts`), provided by a container to the ListView,
+CardView or ChartView it mounts. Pinia holds the
 session only: `authStore`, and `systemStore` -- the deployment's settings (`GET /system/`),
 loaded by the guard once per session, dropped on sign-out, every flag OFF while unknown.
 
@@ -290,6 +293,16 @@ Not in a source: the page size (cards and rows page differently), the columns an
 chart's `fetch-groups`. Copy `views/documents/documentSource.ts` (two views) or
 `views/accounting/expenseSource.ts` (selection actions); a resource with one view may still pass
 the props directly.
+
+**Under a container**, a view injects `RECORD_BROWSER` (optional: none, and it runs on its props
+as before). The container owns the filter set (`filter`), `syncUrl`, `mode`, the checked ids
+(`selection`) and `allSelected` -- they outlive the view, swapped on a switch -- and its word wins
+over the view's props (`bindRecordView`). The view reports `setLoading`, `setTotal` (records, so
+never from a chart) and lends its `reload` through `attach`, in `onMounted`, detached with its
+scope: on a switch the next view mounts before the old one is gone. It then draws NEITHER bar:
+`#header` is ignored and the selection bar is the container's. It still clears the selection
+when its request filters change. provide/inject rather than slot props: the page writes the
+slot's content, and a parent gets no ref on it.
 
 ### The filter bar
 
@@ -874,6 +887,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | every record action            | `actions/actions.ts`, `composables/useActionRunner.ts` |
 | `SelectionBar.vue`             | `actions/selectionBar.ts` |
 | `:source` on ListView / CardView | `records/recordSource.ts` |
+| `RECORD_BROWSER` in ListView / CardView / ChartView | `records/context.ts` |
 | every card field               | `card/fields/cardFields.ts` (+ `list/fields/cells.ts`) |
 
 Follow that split for anything new: if a bug would stay invisible until a user hits it, its logic
