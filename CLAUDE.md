@@ -301,8 +301,9 @@ and `actions` / `menu`; the container reads `filterFields`, `searchKey`, `domain
 `selectionActions`. `fetchPage` is absent on a chart-only screen (`budgetPositionSource.ts`).
 `domain` lives here, not on the view and the container both: two copies of it are a "Select
 all" acting beyond the list. A source depending on a record is a function
-(`accountMovementSource(accountId)`), and the container reading it is keyed on that record. `resolveSource` merges them once,
-at setup: a prop given beside the source WINS (`null` counting as unsaid), except
+(`accountMovementSource(accountId)`), and the container reading it is keyed on that record.
+`resolveSource` merges them once, at setup: a prop given beside the source WINS (`null`
+counting as unsaid), except
 `extraFields`, MERGED -- the source's are what its actions read, the view's what its slots read.
 Not in a source: the page size (cards and rows page differently), the columns and slots, and a
 chart's `fetch-groups`. Copy `views/documents/documentSource.ts` (two views) or
@@ -478,10 +479,11 @@ the buttons (submit is `:disabled="!isNew && !dirty"`). Fields declare themselve
 
 ### Record actions
 
-`components/actions/actions.ts` declares an action ONCE for every container acting on records:
-a card's "⋮" menu (`menu`), a list row's buttons (`<ListView :actions>`, after the `#actions`
-slot, `secondary` unless told otherwise) and the column of buttons beside a form
-(`<FormView :actions>`). A `RecordAction<R>` has a `key`, `label`, `icon`
+`components/actions/actions.ts` declares an action ONCE for every HOST acting on records -- the
+component that draws and runs it, NOT a `containers/` component: a card's "⋮" menu (`menu`), a
+list row's buttons (`<ListView :actions>`, after the `#actions` slot, `secondary` unless told
+otherwise) and the column of buttons beside a form (`<FormView :actions>`); a selection action's
+host is the container's selection bar. A `RecordAction<R>` has a `key`, `label`, `icon`
 (`pi pi-…`), `severity`, `permission`, `condition(record)`, `confirm` (a `Confirmation`
 `{header, message, accept?, danger?}`, or a function of the records when it quotes them),
 `multi`, `reload` and `run(records)`. `visibleActions` decides what shows. `deleteAction()`
@@ -501,8 +503,8 @@ record.
   Hence no `extra-fields` on a form. The buttons are disabled while the form is dirty (an action
   acts on what is stored, and its reload would discard the edit) and absent on a create form.
 - `useActionRunner` holds what surrounds a run: the confirm, the busy `running` key, the refusal
-  in `error`, ONE run at a time. Containers read its outcome; a view never calls it itself. A
-  container with no field to put a field-keyed refusal on (a list, a card grid, the selection
+  in `error`, ONE run at a time. Hosts read its outcome; a view never calls it itself. A host
+  with no field to put a field-keyed refusal on (a list, a card grid, the container's selection
   bar) passes `labelOf`, and the banner NAMES the fields -- one sentence per distinct message
   (`Name, Date: Required to confirm the expense.`), by the table's column headers (ListView lends
   them to the container through `RecordViewHandle.labelOf`), else the API name humanized. A
