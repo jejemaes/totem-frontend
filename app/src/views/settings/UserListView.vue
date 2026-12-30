@@ -15,17 +15,10 @@ import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
-import {
-  fullName,
-  initials,
-  listUsers,
-  USER_SORTABLE,
-  type UserFilters,
-  type UserRow,
-} from '@/resources/users'
+import { useRecordFilters } from '@/composables/useRecordFilters'
+import { fullName, initials, type UserFilters, type UserRow } from '@/resources/users'
 
-import { USER_FILTER_FIELDS } from './userFilters'
+import { USER_SOURCE } from './userSource'
 
 const props = withDefaults(
   defineProps<{
@@ -53,8 +46,9 @@ const emit = defineEmits<{
  */
 const canUpdate = computed(() => can('totem.user.update'))
 
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<UserFilters>(
-  USER_FILTER_FIELDS,
+// The container's set under one -- whose bar replaces this view's `#header`.
+const { filters, setFilters, updateFilters, activeFilters } = useRecordFilters<UserFilters>(
+  USER_SOURCE.filterFields,
   // EXPLICIT: useFilter reads the URL by default.
   { syncUrl: props.syncUrl },
 )
@@ -72,10 +66,8 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 <template>
   <ListView
     ref="list"
-    :fetch-page="listUsers"
+    :source="USER_SOURCE"
     :filters="filters"
-    sort-field="login"
-    :sortable="USER_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     storage-key="users"
@@ -83,7 +75,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
   >
     <template #header="{ loading, reload }">
       <MultiRecordFilters
-        :fields="USER_FILTER_FIELDS"
+        :fields="USER_SOURCE.filterFields"
         :filters="filters"
         :active-filters="activeFilters"
         :loading="loading"

@@ -35,6 +35,12 @@ export type RecordViewMode = 'display' | 'selection'
 export interface RecordBrowserContext<F extends ListFilters = ListFilters> {
   /** The filter set the container's bar writes and the view sends. */
   filter: RecordFilters<F>
+  /**
+   * What the screen fixes and the user cannot change (an account's
+   * movements): sent by the view, carried by the container's selection
+   * actions -- one value for both, or a "Select all" acts beyond the list.
+   */
+  domain: ListFilters | undefined
   /** The mounted view owns the URL -- page, sort, filters -- for the container. */
   syncUrl: boolean
   /** `selection`: a picker, whose selection is a VALUE (a many2many's). */
@@ -55,6 +61,7 @@ export const RECORD_BROWSER: InjectionKey<RecordBrowserContext> = Symbol('RECORD
 /** What a view decides from its own props and the container above it, if any. */
 export interface RecordViewBinding<F extends ListFilters> {
   filters: F | undefined
+  domain: ListFilters | undefined
   syncUrl: boolean
   mode: RecordViewMode
   /** False under a container: the bars are its own. */
@@ -68,13 +75,14 @@ export interface RecordViewBinding<F extends ListFilters> {
  * its own.
  */
 export function bindRecordView<F extends ListFilters>(
-  own: { filters?: F; syncUrl: boolean; mode: RecordViewMode },
+  own: { filters?: F; domain?: ListFilters; syncUrl: boolean; mode: RecordViewMode },
   browser: RecordBrowserContext<F> | null,
 ): RecordViewBinding<F> {
   const mode = browser ? browser.mode : own.mode
   const syncUrl = browser ? browser.syncUrl : own.syncUrl
   return {
     filters: browser ? browser.filter.filters : own.filters,
+    domain: browser ? browser.domain : own.domain,
     syncUrl: syncUrl && mode === 'display',
     mode,
     ownsBars: !browser,

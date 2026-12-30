@@ -6,8 +6,10 @@
  * elsewhere.
  *
  * List or cards is `?view_type=`, owned HERE, as on AccountMovementsPage: the
- * switcher is a plain v-model, the view shown is derived from the route, and
- * only the mounted one writes the filters back.
+ * switcher is a plain v-model, the view shown is derived from the route. The
+ * filter bar is RecordBrowser's, above whichever view is mounted, over
+ * USER_SOURCE: the bar stays put on a switch, and only the mounted view writes
+ * the query string.
  */
 import Button from 'primevue/button'
 import { computed, ref } from 'vue'
@@ -17,8 +19,10 @@ import { can } from '@/auth/permissions'
 import ViewSwitcher from '@/components/ViewSwitcher.vue'
 import type { ViewType } from '@/components/viewSwitcher'
 import { useViewType } from '@/composables/useViewType'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import UserCardView from '@/views/settings/UserCardView.vue'
 import UserListView from '@/views/settings/UserListView.vue'
+import { USER_SOURCE } from '@/views/settings/userSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -63,9 +67,17 @@ function openRecord(id: string): void {
       </div>
     </header>
 
-    <!-- One at a time, with `v-if`: only the mounted view writes the query string. -->
-    <UserListView v-if="viewType === 'list'" sync-url @open="openRecord" @loaded="total = $event" />
-    <UserCardView v-else sync-url @open="openRecord" @loaded="total = $event" />
+    <!-- One slot at a time, the one `view-type` names: only the mounted view
+         writes the query string. -->
+    <RecordBrowser
+      :source="USER_SOURCE"
+      :view-type="viewType"
+      sync-url
+      search-placeholder="Search a login or an email…"
+    >
+      <template #list><UserListView @open="openRecord" @loaded="total = $event" /></template>
+      <template #card><UserCardView @open="openRecord" @loaded="total = $event" /></template>
+    </RecordBrowser>
   </section>
 </template>
 

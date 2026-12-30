@@ -2,7 +2,9 @@
 /*
  * /accounting/expenses: the page chrome around ExpenseListView, and the ONE
  * place that knows what opening a row means here: a route push. The view
- * itself has no router.
+ * itself has no router. The filter bar and the selection bar are
+ * RecordBrowser's, over EXPENSE_SOURCE -- one view for now, a card view can
+ * join it as a second slot.
  *
  * Beside "New", "Upload" sends up to twenty scanned invoices and receipts
  * straight to `/upload/` (UploadButton with no form): the OCR reads each one
@@ -20,6 +22,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { can } from '@/auth/permissions'
 import { uploadedToast } from '@/components/upload/upload'
 import UploadButton from '@/components/upload/UploadButton.vue'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import {
   EXPENSE_FILE_ACCEPT,
   EXPENSE_MAX_UPLOAD_BYTES,
@@ -28,6 +31,7 @@ import {
   type ExpenseDetail,
   type ExpenseUploadPayload,
 } from '@/resources/expenses'
+import { EXPENSE_SOURCE } from '@/views/accounting/expenseSource'
 import ExpenseListView from '@/views/accounting/ExpenseListView.vue'
 
 const route = useRoute()
@@ -99,7 +103,17 @@ function openRecord(id: string): void {
       {{ uploadError }}
     </Message>
 
-    <ExpenseListView ref="view" sync-url @open="openRecord" @loaded="total = $event" />
+    <RecordBrowser
+      ref="view"
+      :source="EXPENSE_SOURCE"
+      view-type="list"
+      sync-url
+      search-placeholder="Search a number, a name or a reference…"
+    >
+      <template #list>
+        <ExpenseListView @open="openRecord" @loaded="total = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>
 

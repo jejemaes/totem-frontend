@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /*
- * The user accounts as cards, with the SAME filter bar as UserListView -- one
- * declaration, userFilters.ts, so a switch between the two keeps the filters.
+ * The user accounts as cards, on the SAME source as UserListView --
+ * userSource.ts, so a switch between the two keeps the filters.
  *
  * Router-free like every view: a click on a card emits `open`, and the page
  * decides it is a route push. The password Dialog lives HERE rather than in
@@ -20,18 +20,16 @@ import CardView from '@/components/card/CardView.vue'
 import Field from '@/components/card/Field.vue'
 import type { CardRecord } from '@/components/card/fields/types'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import { useFilter } from '@/composables/useFilter'
+import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
   avatarUrl,
   initials,
   lastFirstName,
-  listUsers,
-  USER_SORTABLE,
   type UserFilters,
   type UserRow,
 } from '@/resources/users'
 
-import { USER_FILTER_FIELDS } from './userFilters'
+import { USER_SOURCE } from './userSource'
 import UserPasswordView from './UserPasswordView.vue'
 
 const props = withDefaults(
@@ -50,8 +48,9 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<UserFilters>(
-  USER_FILTER_FIELDS,
+// The container's set under one -- whose bar replaces this view's `#header`.
+const { filters, setFilters, updateFilters, activeFilters } = useRecordFilters<UserFilters>(
+  USER_SOURCE.filterFields,
   // EXPLICIT: useFilter reads the URL by default.
   { syncUrl: props.syncUrl },
 )
@@ -118,10 +117,8 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
 
     <CardView
       ref="cards"
-      :fetch-page="listUsers"
+      :source="USER_SOURCE"
       :filters="filters"
-      sort-field="login"
-      :sortable="USER_SORTABLE"
       :page-size="pageSize"
       :sync-url="syncUrl"
       :menu="MENU"
@@ -131,7 +128,7 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
     >
       <template #header="{ loading, reload }">
         <MultiRecordFilters
-          :fields="USER_FILTER_FIELDS"
+          :fields="USER_SOURCE.filterFields"
           :filters="filters"
           :active-filters="activeFilters"
           :loading="loading"
