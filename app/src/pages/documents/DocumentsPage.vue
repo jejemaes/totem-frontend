@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /*
  * /documents/documents: the page chrome around the file manager -- the folder
- * panel beside the documents, as cards or a table (DocumentFileManagerView,
+ * panel beside the documents, as cards or a table (DocumentFileManager,
  * over every folder: no root) -- and the ONE place that knows what opening a
  * record means here -- a route push.
  *
@@ -28,6 +28,7 @@ import type { ViewType } from '@/components/viewSwitcher'
 import { uploadedToast } from '@/components/upload/upload'
 import UploadButton from '@/components/upload/UploadButton.vue'
 import { useViewType } from '@/composables/useViewType'
+import DocumentFileManager from '@/containers/DocumentFileManager.vue'
 import {
   DOCUMENT_MAX_UPLOAD_BYTES,
   DOCUMENT_MAX_UPLOAD_COUNT,
@@ -35,7 +36,6 @@ import {
   type DocumentDetail,
   type DocumentUploadPayload,
 } from '@/resources/documents'
-import DocumentFileManagerView from '@/views/documents/DocumentFileManagerView.vue'
 import type { FileManagerSelection } from '@/views/documents/documentFolderTree'
 import DocumentUploadView from '@/views/documents/DocumentUploadView.vue'
 
@@ -140,7 +140,7 @@ function openRecord(id: string): void {
       {{ uploadError }}
     </Message>
 
-    <DocumentFileManagerView
+    <DocumentFileManager
       ref="view"
       :view-type="managerViewType"
       sync-url

@@ -15,8 +15,7 @@ import { useTemplateRef } from 'vue'
 import CardView from '@/components/card/CardView.vue'
 import Field from '@/components/card/Field.vue'
 import type { CardRecord } from '@/components/card/fields/types'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import { useFilter, type RecordFilters } from '@/composables/useFilter'
+import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
   documentIcon,
   type DocumentFilters,
@@ -32,11 +31,6 @@ const props = withDefaults(
     /** Mirror page and filters in the query string. ONLY the routed page sets it. */
     syncUrl?: boolean
     pageSize?: number
-    /**
-     * A filter set owned by the CALLER -- the file manager, whose folder panel
-     * writes its invisible keys. Without it the view makes its own.
-     */
-    filter?: RecordFilters<DocumentFilters>
     /** Each document can be dragged onto a folder of the panel. OFF by default. */
     draggable?: boolean
   }>(),
@@ -50,14 +44,11 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-// Read once: a filter set is the state of a list, not something to swap under it.
-const { filters, setFilters, updateFilters, activeFilters } =
-  props.filter ??
-  useFilter<DocumentFilters>(
-    DOCUMENT_SOURCE.filterFields,
-    // EXPLICIT: useFilter reads the URL by default.
-    { syncUrl: props.syncUrl },
-  )
+// The container's set -- the file manager's, whose folder panel writes its
+// invisible keys: its bar writes it, this view reads it (its empty block).
+const { filters } = useRecordFilters<DocumentFilters>(DOCUMENT_SOURCE.filterFields, {
+  syncUrl: props.syncUrl,
+})
 
 /** A card slot is handed a generic record: the helpers below want a document. */
 function document(record: CardRecord): DocumentRow {
@@ -86,19 +77,6 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
     @click="emit('open', String($event.id))"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="DOCUMENT_SOURCE.filterFields"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Search a name…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="document-cards__empty">
         <i class="pi pi-folder-open" />

@@ -11,11 +11,10 @@ import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
 import { formatFileSize } from '@/components/fileSize'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter, type RecordFilters } from '@/composables/useFilter'
+import { useRecordFilters } from '@/composables/useRecordFilters'
 import { displayContact } from '@/resources/contacts'
 import {
   documentIcon,
@@ -32,11 +31,6 @@ const props = withDefaults(
     /** Mirror page, sort and filters in the query string. ONLY the routed page sets it. */
     syncUrl?: boolean
     pageSize?: number
-    /**
-     * A filter set owned by the CALLER -- the file manager, whose folder panel
-     * writes its invisible keys. Without it the view makes its own.
-     */
-    filter?: RecordFilters<DocumentFilters>
     /** Each document can be dragged onto a folder of the panel. OFF by default. */
     draggable?: boolean
   }>(),
@@ -53,14 +47,11 @@ const emit = defineEmits<{
 /** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.document.update'))
 
-// Read once: a filter set is the state of a list, not something to swap under it.
-const { filters, setFilters, updateFilters, activeFilters } =
-  props.filter ??
-  useFilter<DocumentFilters>(
-    DOCUMENT_SOURCE.filterFields,
-    // EXPLICIT: useFilter reads the URL by default.
-    { syncUrl: props.syncUrl },
-  )
+// The container's set -- the file manager's, whose folder panel writes its
+// invisible keys: its bar writes it, this view reads it (its empty block).
+const { filters } = useRecordFilters<DocumentFilters>(DOCUMENT_SOURCE.filterFields, {
+  syncUrl: props.syncUrl,
+})
 
 /** A <Field> slot is handed a generic row: the helpers below want a document. */
 function document(row: ListRow): DocumentRow {
@@ -83,19 +74,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       storage-key="documents"
       @loaded="emit('loaded', $event)"
     >
-      <template #header="{ loading, reload }">
-        <MultiRecordFilters
-          :fields="DOCUMENT_SOURCE.filterFields"
-          :filters="filters"
-          :active-filters="activeFilters"
-          :loading="loading"
-          search-placeholder="Search a name…"
-          @apply="setFilters"
-          @patch="updateFilters"
-          @refresh="reload"
-        />
-      </template>
-
       <template #empty>
         <div class="table-empty">
           <i class="pi pi-folder-open" />
