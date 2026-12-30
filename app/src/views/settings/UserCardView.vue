@@ -19,7 +19,6 @@ import type { ActionEntry } from '@/components/actions/actions'
 import CardView from '@/components/card/CardView.vue'
 import Field from '@/components/card/Field.vue'
 import type { CardRecord } from '@/components/card/fields/types'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
   avatarUrl,
@@ -48,8 +47,8 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-// The container's set under one -- whose bar replaces this view's `#header`.
-const { filters, setFilters, updateFilters, activeFilters } = useRecordFilters<UserFilters>(
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters } = useRecordFilters<UserFilters>(
   USER_SOURCE.filterFields,
   // EXPLICIT: useFilter reads the URL by default.
   { syncUrl: props.syncUrl },
@@ -126,19 +125,6 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
       @click="emit('open', String($event.id))"
       @loaded="emit('loaded', $event)"
     >
-      <template #header="{ loading, reload }">
-        <MultiRecordFilters
-          :fields="USER_SOURCE.filterFields"
-          :filters="filters"
-          :active-filters="activeFilters"
-          :loading="loading"
-          search-placeholder="Search a login or an email…"
-          @apply="setFilters"
-          @patch="updateFilters"
-          @refresh="reload"
-        />
-      </template>
-
       <template #empty>
         <div class="user-cards__empty">
           <i class="pi pi-users" />
