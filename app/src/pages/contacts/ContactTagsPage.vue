@@ -3,13 +3,17 @@
  * /contact-tags: the page chrome around ContactTagListView, and the ONE place
  * that knows what opening a row means here -- a route push. The view itself has
  * no router, which is what lets it open in a Dialog elsewhere.
+ *
+ * The filter bar is RecordBrowser's, above the view, over CONTACT_TAG_SOURCE.
  */
 import Button from 'primevue/button'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { can } from '@/auth/permissions'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import ContactTagListView from '@/views/contacts/ContactTagListView.vue'
+import { CONTACT_TAG_SOURCE } from '@/views/contacts/contactTagSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,6 +46,15 @@ function openTag(id: string): void {
       </RouterLink>
     </header>
 
-    <ContactTagListView sync-url @open="openTag" @loaded="total = $event" />
+    <RecordBrowser
+      :source="CONTACT_TAG_SOURCE"
+      view-type="list"
+      sync-url
+      search-placeholder="Search a tag name…"
+    >
+      <template #list>
+        <ContactTagListView @open="openTag" @loaded="total = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>

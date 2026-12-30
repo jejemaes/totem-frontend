@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /*
- * The contact table, with its filter bar -- and NOTHING that ties it to a route:
- * no useRoute, no RouterLink, no page header. The routed page decides what
- * opening a row means; a Dialog can decide something else. See
- * ContactTagListView for the contract in full.
+ * The contact table -- and NOTHING that ties it to a route: no useRoute, no
+ * RouterLink, no page header. The routed page decides what opening a row
+ * means; a Dialog can decide something else. The fetch, the sort and the
+ * filters are CONTACT_SOURCE's (contactSource.ts), the filter bar its
+ * container's. See ContactTagListView for the contract in full.
  */
 import Avatar from 'primevue/avatar'
 import Button from 'primevue/button'
@@ -11,22 +12,13 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import type { FilterFields } from '@/components/filters/filters'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
-import {
-  CONTACT_SORTABLE,
-  displayName,
-  initials,
-  listContacts,
-  type ContactFilters,
-  type ContactRow,
-} from '@/resources/contacts'
-import { contactTagDisplayNames, searchContactTags } from '@/resources/contactTags'
-import { countryDisplayNames, searchCountries } from '@/resources/countries'
+import { useRecordFilters } from '@/composables/useRecordFilters'
+import { displayName, initials, type ContactFilters, type ContactRow } from '@/resources/contacts'
+
+import { CONTACT_SOURCE } from './contactSource'
 
 const props = withDefaults(
   defineProps<{
@@ -51,65 +43,9 @@ const emit = defineEmits<{
  */
 const canUpdate = computed(() => can('totem.contact.update'))
 
-/**
- * The filters this screen offers. The key of each entry is the query parameter
- * the API takes and the one that ends up in the URL -- one name, so a link is
- * always a faithful description of the request behind it.
- */
-const FILTER_FIELDS: FilterFields = {
-  search: {
-    type: 'string',
-    label: 'Search',
-    help_text: 'Matches the name of a person or a company, the email or the VAT number.',
-  },
-  is_company: {
-    type: 'boolean',
-    label: 'Company',
-    help_text: 'Yes for the companies only, No for the persons only.',
-  },
-  email: {
-    type: 'string',
-    label: 'Email',
-    help_text: 'Filter on the email address.',
-  },
-  city: {
-    type: 'string',
-    label: 'City',
-    help_text: 'Filter on the city.',
-  },
-  country: {
-    type: 'many2one',
-    // Several at once: the backend's `country` is a MultiValue.
-    widget: 'many2many_tags',
-    label: 'Country',
-    help_text: 'Keep the contacts of these countries.',
-    allowNull: true,
-    nullLabel: 'No country',
-    // The same loader the contact form's own country field uses: the endpoint,
-    // its `?fields=` list and the name of its search parameter all belong to
-    // the resource module, not here. `resolve` labels a country restored from
-    // the URL, which arrives as a bare code.
-    options: {
-      fetch: searchCountries,
-      resolve: countryDisplayNames,
-      permission: 'totem.country.read',
-    },
-  },
-  tag: {
-    type: 'many2one',
-    label: 'Tag',
-    help_text: 'Keep the contacts carrying this tag.',
-    options: {
-      fetch: searchContactTags,
-      resolve: contactTagDisplayNames,
-      permission: 'totem.contacttag.read',
-    },
-  },
-}
-
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<ContactFilters>(
-  FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters } = useRecordFilters<ContactFilters>(
+  CONTACT_SOURCE.filterFields,
   { syncUrl: props.syncUrl },
 )
 
@@ -126,28 +62,13 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 <template>
   <ListView
     ref="list"
-    :fetch-page="listContacts"
+    :source="CONTACT_SOURCE"
     :filters="filters"
-    sort-field="display_name"
-    :sortable="CONTACT_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     storage-key="contacts"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Search a name, an email or a VAT number…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-address-book" />

@@ -1,29 +1,27 @@
 <script setup lang="ts">
 /*
- * The contact tag table, with its filter bar -- and NOTHING that ties it to a
- * route: no useRoute, no RouterLink, no page header. That is what lets the same
- * table sit on /contact-tags and inside a Dialog. Navigation is the caller's
- * call: the view only says "this row was opened", and the page decides that
- * means a route push carrying the query string along.
+ * The contact tag table -- and NOTHING that ties it to a route: no useRoute,
+ * no RouterLink, no page header. That is what lets the same table sit on
+ * /contact-tags and inside a Dialog. Navigation is the caller's call: the view
+ * only says "this row was opened", and the page decides that means a route
+ * push carrying the query string along.
  *
- * The table itself is a <ListView>: this file declares the filters, the
- * columns and the row's buttons, and nothing of the paging, sorting, column
- * menu or error handling, which every list shares.
+ * The table itself is a <ListView>: this file declares the columns and the
+ * row's buttons, and nothing of the paging, sorting, column menu or error
+ * handling, which every list shares. The fetch, the sort and the filters are
+ * CONTACT_TAG_SOURCE's (contactTagSource.ts), and the filter bar is drawn by
+ * the container the page mounts this view in (RecordBrowser).
  */
 import Button from 'primevue/button'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import type { FilterFields } from '@/components/filters/filters'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
-import {
-  CONTACT_TAG_SORTABLE,
-  listContactTags,
-  type ContactTagFilters,
-} from '@/resources/contactTags'
+import { useRecordFilters } from '@/composables/useRecordFilters'
+import type { ContactTagFilters } from '@/resources/contactTags'
+
+import { CONTACT_TAG_SOURCE } from './contactTagSource'
 
 const props = withDefaults(
   defineProps<{
@@ -48,28 +46,9 @@ const emit = defineEmits<{
 /** Computeds, not bare `can()` calls: see ContactListView. */
 const canUpdate = computed(() => can('totem.contacttag.update'))
 
-/**
- * The filters this screen offers. The key of each entry is the query parameter
- * the API takes and the one that ends up in the URL -- one name, so a link is
- * always a faithful description of the request behind it.
- */
-const FILTER_FIELDS: FilterFields = {
-  search: {
-    type: 'string',
-    label: 'Search',
-    help_text: 'Matches the tag name, case-insensitive.',
-  },
-  name: {
-    type: 'string',
-    label: 'Name',
-    help_text: 'Filter on the tag name.',
-  },
-}
-
-// `syncUrl` passed EXPLICITLY: useFilter defaults to reading the URL, so
-// leaving it out would make a modal table pick up the host page's filters.
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<ContactTagFilters>(
-  FILTER_FIELDS,
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters } = useRecordFilters<ContactTagFilters>(
+  CONTACT_TAG_SOURCE.filterFields,
   { syncUrl: props.syncUrl },
 )
 
@@ -81,28 +60,13 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 <template>
   <ListView
     ref="list"
-    :fetch-page="listContactTags"
+    :source="CONTACT_TAG_SOURCE"
     :filters="filters"
-    sort-field="name"
-    :sortable="CONTACT_TAG_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     storage-key="contact-tags"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Search a tag name…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-tags" />
