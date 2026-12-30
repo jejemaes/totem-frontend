@@ -2,7 +2,7 @@ import { effectScope } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ApiError, NON_FIELD } from '@/api/client'
-import type { RecordAction } from '@/components/actions/actions'
+import type { Confirmation, RecordAction } from '@/components/actions/actions'
 
 import { useActionRunner, type ActionRunner, type AskConfirmation } from './useActionRunner'
 
@@ -74,6 +74,18 @@ describe('useActionRunner', () => {
     expect(await runner.execute(action({ run, confirm }), [doc])).toEqual({ status: 'skipped' })
     expect(ask).toHaveBeenCalledWith(confirm)
     expect(run).not.toHaveBeenCalled()
+  })
+
+  it('builds the question from the records when it names them', async () => {
+    const ask = vi.fn(async () => true)
+    const { runner } = mount(ask)
+    const confirm = (records: Doc[]): Confirmation => ({
+      header: 'Publish?',
+      message: `${records[0].id} goes live.`,
+    })
+
+    await runner.execute(action({ confirm }), [doc])
+    expect(ask).toHaveBeenCalledWith({ header: 'Publish?', message: '1 goes live.' })
   })
 
   it('does not ask an action without a confirmation', async () => {

@@ -18,7 +18,12 @@
  *   any row is checked, the `#header` (the filter bar) gives way to a
  *   <SelectionBar>: a counter that clears the selection, "Select all" taking
  *   the whole query, and a cog running the `selection-actions` on it -- see
- *   actions/actions.ts.
+ *   actions/actions.ts;
+ * - ROW ACTIONS, the `actions` prop: the same `RecordAction` declarations as a
+ *   card's "⋮" or a form's button column, drawn as icon buttons at the end of
+ *   each row, run through useActionRunner -- the confirmation, the busy
+ *   button, the refusal in the banner, the reload. The `#actions` slot stays
+ *   for what is not an action (the pencil emitting `open`), drawn first.
  *
  * Like every view, it knows no route and no resource: `fetchPage` and
  * `resequence` are callbacks, so the layering rule holds and a Dialog can
@@ -44,7 +49,13 @@ import {
 import { ApiError } from '@/api/client'
 import { MAX_PAGE_SIZE, normaliseFilters, type ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
-import type { SelectionAction, SelectionEntry } from '@/components/actions/actions'
+import {
+  visibleButtons,
+  type ActionEntry,
+  type RecordAction,
+  type SelectionAction,
+  type SelectionEntry,
+} from '@/components/actions/actions'
 import SelectionBar from '@/components/actions/SelectionBar.vue'
 import {
   selectionFilter,
@@ -118,6 +129,11 @@ const props = withDefaults(
      * not something to act on.
      */
     selectable?: boolean
+    /**
+     * The buttons of each row, after the `#actions` slot: one record at a
+     * time, so a `multi` action is offered here too. Display mode only.
+     */
+    actions?: readonly ActionEntry<R>[]
     /** The cog of the selection bar: what can be run on the selected rows. */
     selectionActions?: readonly SelectionEntry<F>[]
     /** The selected ids: selection mode, or `selectable`. */
@@ -164,6 +180,7 @@ const props = withDefaults(
     syncUrl: false,
     mode: 'display',
     selectable: false,
+    actions: () => [],
     selectionActions: () => [],
     selection: () => [],
     storageKey: undefined,
@@ -488,6 +505,39 @@ const selectionItems = computed(() =>
   }),
 )
 
+// -------------------------------------------------------------- row actions
+
+/**
+ * The buttons of each row shown, by id. A computed, not a call in the
+ * template: `can()` instantiates the store on every evaluation, and every
+ * render would ask every condition of every row again.
+ */
+const rowButtons = computed(() => {
+  const buttons = new Map<string, RecordAction<R>[]>()
+  if (props.mode !== 'display' || !props.actions.length) return buttons
+  for (const row of rows.value) {
+    buttons.set(String(row.id), visibleButtons(props.actions, [row], can))
+  }
+  return buttons
+})
+
+/** The row whose action runs: its button spins, the others are disabled. */
+const runningRow = ref<string | null>(null)
+
+/**
+ * A list has no form to re-seed: an answered record means a reload too, as
+ * on a card grid.
+ */
+async function runRowAction(action: RecordAction<R>, row: R): Promise<void> {
+  runningRow.value = String(row.id)
+  try {
+    const outcome = await runner.execute(action, [row])
+    if (outcome.status === 'done' && (action.reload || outcome.result)) void list.reload()
+  } finally {
+    runningRow.value = null
+  }
+}
+
 // ---------------------------------------------------------------- paginator
 
 const showPaginator = computed(() => {
@@ -524,7 +574,8 @@ defineExpose({ reload: list.reload, reset: list.reset })
 
     <Message v-if="reorderError" severity="error" :closable="false">{{ reorderError }}</Message>
 
-    <!-- A refused selection action: closable, the rows behind it are still valid. -->
+    <!-- A refused action, on a row or the selection: closable, the rows behind
+         it are still valid. -->
     <Message v-if="actionError" severity="error" closable @close="actionError = null">
       {{ actionError }}
     </Message>
@@ -633,6 +684,24 @@ defineExpose({ reload: list.reload, reset: list.reset })
         <template #body="{ data }">
           <div v-if="mode === 'display' && !isInitialLoad" class="list-view__buttons">
             <slot name="actions" :row="data" />
+            <!-- A row button defaults to `secondary`, not the primary colour a
+                 form's column uses: a column of green icons down the table
+                 would outshout the data. -->
+            <Button
+              v-for="action in rowButtons.get(String(data.id))"
+              :key="action.key"
+              v-tooltip.top="action.icon ? action.label : undefined"
+              :icon="action.icon"
+              :label="action.icon ? undefined : action.label"
+              :aria-label="action.label"
+              :severity="action.severity ?? 'secondary'"
+              :size="size"
+              text
+              rounded
+              :loading="running === action.key && runningRow === String(data.id)"
+              :disabled="running !== null"
+              @click="runRowAction(action, data)"
+            />
           </div>
         </template>
       </Column>

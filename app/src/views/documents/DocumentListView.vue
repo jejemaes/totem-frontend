@@ -5,14 +5,12 @@
  * filters. Router-free like every view: see ContactTagListView for the contract.
  */
 import Button from 'primevue/button'
-import Message from 'primevue/message'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import { formatFileSize } from '@/components/fileSize'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
@@ -28,6 +26,7 @@ import {
 } from '@/resources/documents'
 import { displayUser } from '@/resources/users'
 
+import { DOWNLOAD_DOCUMENT } from './documentActions'
 import { DOCUMENT_FILTER_FIELDS } from './documentFilters'
 import { startDocumentDrag } from './documentFolderTree'
 
@@ -54,9 +53,8 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-/** Computeds, not bare `can()` calls: see ContactListView. */
+/** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.document.update'))
-const canDelete = computed(() => can('totem.document.delete'))
 
 // Read once: a filter set is the state of a list, not something to swap under it.
 const { filters, setFilters, updateFilters, activeFilters } =
@@ -72,30 +70,24 @@ function document(row: ListRow): DocumentRow {
   return row as DocumentRow
 }
 
+/** The SAME Download as the cards' "⋮": a text has no file to save. */
+const ACTIONS: RecordAction<DocumentRow>[] = [
+  DOWNLOAD_DOCUMENT,
+  deleteAction<DocumentRow>({
+    permission: 'totem.document.delete',
+    header: 'Delete this document?',
+    message: (document) => `“${document.name}” will be deleted, with its file.`,
+    remove: (document) => deleteDocument(document.id),
+  }),
+]
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
-
-const deleteError = ref<string | null>(null)
-
-async function remove(row: DocumentRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteDocument(row.id)
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This document could not be deleted.'
-  }
-}
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
   <div class="documents">
-    <Message v-if="deleteError" severity="error" closable @close="deleteError = null">
-      {{ deleteError }}
-    </Message>
-
     <!-- Sorted newest first, the backend's own default ordering. `name` and
          `file` are read by the row's buttons whatever the columns: the
          confirmation quotes the name, the download needs the URL. -->
@@ -110,6 +102,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       :sync-url="syncUrl"
       storage-key="documents"
       :extra-fields="['name', 'file']"
+      :actions="ACTIONS"
       @loaded="emit('loaded', $event)"
     >
       <template #header="{ loading, reload }">
@@ -176,19 +169,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       <Field name="folder" widget="many2one" label="Folder" />
 
       <template #actions="{ row }">
-        <!-- A plain link: the signed URL serves the bytes, `download` keeps the
-             browser from navigating to a PDF instead of saving it. -->
-        <Button
-          v-if="row.file"
-          as="a"
-          :href="row.file"
-          download
-          icon="pi pi-download"
-          text
-          rounded
-          severity="secondary"
-          aria-label="Download"
-        />
         <Button
           v-if="canUpdate"
           icon="pi pi-pencil"
@@ -197,12 +177,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
           severity="secondary"
           aria-label="Edit"
           @click="emit('open', row.id)"
-        />
-        <DeleteButton
-          v-if="canDelete"
-          label="Delete this document?"
-          :message="`“${row.name}” will be deleted, with its file.`"
-          @confirm="remove(row)"
         />
       </template>
     </ListView>

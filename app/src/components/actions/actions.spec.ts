@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { visibleActions, visibleButtons, type ActionEntry, type RecordAction } from './actions'
+import {
+  deleteAction,
+  visibleActions,
+  visibleButtons,
+  type ActionEntry,
+  type Confirmation,
+  type RecordAction,
+} from './actions'
 
 type Doc = { id: string; state: string }
 
@@ -75,5 +82,37 @@ describe('visibleButtons', () => {
   it('leaves the separators out', () => {
     const entries: ActionEntry<Doc>[] = [action('open'), { separator: true }, action('delete')]
     expect(visibleButtons(entries, [draft], ALL).map((a) => a.key)).toEqual(['open', 'delete'])
+  })
+})
+
+describe('deleteAction', () => {
+  const remove = vi.fn(async () => undefined)
+  const del = deleteAction<Doc>({
+    remove,
+    header: 'Delete this document?',
+    message: (doc) => `“${doc.id}” will be deleted.`,
+    permission: 'totem.doc.delete',
+  })
+
+  it('asks with a red Delete, quoting the record', () => {
+    const confirm = del.confirm as (records: Doc[]) => Confirmation
+    expect(confirm([draft])).toEqual({
+      header: 'Delete this document?',
+      message: '“1” will be deleted.',
+      accept: 'Delete',
+      danger: true,
+    })
+  })
+
+  it('removes the one record, then has its container reload', async () => {
+    expect(await del.run([draft])).toBeUndefined()
+    expect(remove).toHaveBeenCalledWith(draft)
+    expect(del.reload).toBe(true)
+  })
+
+  it('is offered on one record only, and with its permission', () => {
+    expect(visibleButtons([del], [draft], ALL)).toEqual([del])
+    expect(visibleButtons([del], [draft, done], ALL)).toEqual([])
+    expect(visibleButtons([del], [draft], () => false)).toEqual([])
   })
 })
