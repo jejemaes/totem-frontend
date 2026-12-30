@@ -17,13 +17,11 @@
  */
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
-import Message from 'primevue/message'
 import { computed, ref, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import type { ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
-import DeleteButton from '@/components/list/DeleteButton.vue'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import {
@@ -48,7 +46,6 @@ const props = withDefaults(
 /** Computeds, not bare `can()` calls: see ContactListView. */
 const canCreate = computed(() => can('totem.documenttag.create'))
 const canUpdate = computed(() => can('totem.documenttag.update'))
-const canDelete = computed(() => can('totem.documenttag.delete'))
 
 /** The category: the list's domain, sent with every request. */
 const domain = computed<ListFilters>(() => ({ category: props.categoryId }))
@@ -83,26 +80,18 @@ function onSaved(): void {
   void list.value?.reload()
 }
 
-const deleteError = ref<string | null>(null)
-
-async function remove(row: DocumentTagRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteDocumentTag(row.id)
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This tag could not be deleted.'
-  }
-}
+const ACTIONS: RecordAction<DocumentTagRow>[] = [
+  deleteAction<DocumentTagRow>({
+    permission: 'totem.documenttag.delete',
+    header: 'Delete this tag?',
+    message: (tag) => `“${tag.name}” will be deleted and removed from every document carrying it.`,
+    remove: (tag) => deleteDocumentTag(tag.id),
+  }),
+]
 </script>
 
 <template>
   <div class="tags">
-    <Message v-if="deleteError" severity="error" closable @close="deleteError = null">
-      {{ deleteError }}
-    </Message>
-
     <ListView
       ref="list"
       :fetch-page="listDocumentTags"
@@ -116,6 +105,7 @@ async function remove(row: DocumentTagRow): Promise<void> {
       resequence-paged
       :extra-fields="['name']"
       empty-text="No tag in this category yet."
+      :actions="ACTIONS"
     >
       <Field name="name" label="Tag" />
 
@@ -129,13 +119,6 @@ async function remove(row: DocumentTagRow): Promise<void> {
           severity="secondary"
           aria-label="Edit"
           @click="openForm(row.id)"
-        />
-        <DeleteButton
-          v-if="canDelete"
-          label="Delete this tag?"
-          :message="`“${row.name}” will be deleted and removed from every document carrying it.`"
-          size="small"
-          @confirm="remove(row)"
         />
       </template>
     </ListView>
