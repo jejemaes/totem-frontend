@@ -6,14 +6,12 @@
  * ContactTagListView for the contract in full.
  */
 import Button from 'primevue/button'
-import Message from 'primevue/message'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { FilterFields } from '@/components/filters/filters'
-import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import { useFilter } from '@/composables/useFilter'
@@ -48,9 +46,8 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-/** Computeds, not bare `can()` calls: see ContactListView. */
+/** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.websitemenu.update'))
-const canDelete = computed(() => can('totem.websitemenu.delete'))
 
 /**
  * The filters this screen offers. The key of each entry is the query parameter
@@ -110,34 +107,23 @@ const { filters, setFilters, updateFilters, activeFilters } = useFilter<WebsiteM
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-const deleteError = ref<string | null>(null)
-
 /**
  * `parent` is `on_delete=PROTECT`, so an item with children cannot be removed.
- * The refusal is shown as-is: the backend names the reason better than a
- * generic message would.
+ * The refusal lands in ListView's banner, as-is.
  */
-async function remove(row: WebsiteMenuRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteWebsiteMenu(row.id)
-    // The 404 recovery in useResourceList covers the case where that row was
-    // the last one of the last page.
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This menu item could not be deleted.'
-  }
-}
+const ACTIONS: RecordAction<WebsiteMenuRow>[] = [
+  deleteAction<WebsiteMenuRow>({
+    permission: 'totem.websitemenu.delete',
+    header: 'Delete this menu item?',
+    message: (item) => `“${item.name}” will be removed from the website menu.`,
+    remove: (item) => deleteWebsiteMenu(item.id),
+  }),
+]
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
-  <Message v-if="deleteError" severity="error" :closable="false" class="page__message">
-    {{ deleteError }}
-  </Message>
-
   <ListView
     ref="list"
     :fetch-page="listWebsiteMenus"
@@ -148,6 +134,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     :sync-url="syncUrl"
     storage-key="website-menus"
     :extra-fields="['name']"
+    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
     <template #header="{ loading, reload }">
@@ -198,12 +185,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
         severity="secondary"
         aria-label="Edit"
         @click="emit('open', row.id)"
-      />
-      <DeleteButton
-        v-if="canDelete"
-        label="Delete this menu item?"
-        :message="`“${row.name}” will be removed from the website menu.`"
-        @confirm="remove(row)"
       />
     </template>
   </ListView>
