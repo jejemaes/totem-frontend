@@ -14,15 +14,12 @@
  * like every list's trash.
  */
 import Button from 'primevue/button'
-import Message from 'primevue/message'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import type { ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
-import DeleteButton from '@/components/list/DeleteButton.vue'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import Field from '@/components/list/Field.vue'
-import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
 import {
   CONTACT_MEMBER_SORTABLE,
@@ -49,38 +46,26 @@ const emit = defineEmits<{
 /** Computeds, not bare `can()` calls: see ContactListView. */
 const canCreate = computed(() => can('totem.contact.create'))
 const canUpdate = computed(() => can('totem.contact.update'))
-const canDelete = computed(() => can('totem.contact.delete'))
 
 /** The company: the list's domain, sent with every request. */
 const domain = computed<ListFilters>(() => ({ parent: props.companyId }))
 
-/** A <Field> slot is handed a generic row: displayName wants a contact. */
-function contact(row: ListRow): ContactRow {
-  return row as ContactRow
-}
-
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-const deleteError = ref<string | null>(null)
-
-async function remove(row: ContactRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteContact(row.id)
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This contact could not be deleted.'
-  }
-}
+const ACTIONS: RecordAction<ContactRow>[] = [
+  deleteAction<ContactRow>({
+    permission: 'totem.contact.delete',
+    header: 'Delete this contact?',
+    message: (contact) => `“${displayName(contact)}” will be removed from the address book.`,
+    remove: (contact) => deleteContact(contact.id),
+  }),
+]
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
   <div class="members">
-    <Message v-if="deleteError" severity="error" :closable="false">{{ deleteError }}</Message>
-
     <!-- NEVER sync-url: it lives inside a form, on a page whose query string
          is not its own. `display_name` is read by the trash's message, outside
          any column. -->
@@ -96,6 +81,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       storage-key="company-contacts"
       :extra-fields="['display_name']"
       empty-text="No contact in this company yet."
+      :actions="ACTIONS"
     >
       <Field name="last_name" label="Last name" sortable />
 
@@ -130,13 +116,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
           severity="secondary"
           aria-label="Edit"
           @click="emit('open', row.id)"
-        />
-        <DeleteButton
-          v-if="canDelete"
-          label="Delete this contact?"
-          :message="`“${displayName(contact(row))}” will be removed from the address book.`"
-          size="small"
-          @confirm="remove(contact(row))"
         />
       </template>
     </ListView>
