@@ -28,6 +28,12 @@ import type { RecordFilters } from '@/composables/useFilter'
 /** What the mounted view lends the container. */
 export interface RecordViewHandle {
   reload(): Promise<void>
+  /**
+   * The label the view shows for a field -- a table's column header -- so a
+   * refusal in the container's banner names the field as the user sees it.
+   * Absent: the container humanizes the API name.
+   */
+  labelOf?(field: string): string
 }
 
 export type RecordViewMode = 'display' | 'selection'

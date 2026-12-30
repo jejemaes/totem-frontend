@@ -64,7 +64,7 @@ import {
   type RecordBrowserContext,
 } from '@/components/records/context'
 import { resolveSource, type RecordSource } from '@/components/records/recordSource'
-import { useActionRunner } from '@/composables/useActionRunner'
+import { humanizeField, useActionRunner } from '@/composables/useActionRunner'
 import { usePublishedRecordSet } from '@/composables/usePublishedRecordSet'
 import { useResourceList, type ListFetcher } from '@/composables/useResourceList'
 
@@ -230,6 +230,12 @@ provide(LIST_CONTEXT, {
 
 const declarations = computed<ListColumn[]>(() => [...declared.values()].map((read) => read()))
 
+/** A field as its column header says it, else its API name humanized: what a
+    refusal banner names. */
+function labelOf(field: string): string {
+  return declarations.value.find((column) => column.name === field)?.label ?? humanizeField(field)
+}
+
 function readPrefs(): ColumnPrefs | null {
   if (!props.storageKey) return null
   // Private mode, a full quota, a sandboxed iframe: the table must still work.
@@ -336,7 +342,7 @@ if (browser) {
   // mounts before this one is gone, and must not be detached by it.
   let detach: (() => void) | null = null
   onMounted(() => {
-    detach = browser.attach({ reload: list.reload })
+    detach = browser.attach({ reload: list.reload, labelOf })
   })
   onScopeDispose(() => detach?.())
   watch(loading, (busy) => browser.setLoading(busy), { immediate: true })
@@ -506,8 +512,9 @@ watch(
   },
 )
 
-/** The row actions' runner: the confirmation, the busy button, the refusal. */
-const runner = useActionRunner()
+/** The row actions' runner: the confirmation, the busy button, the refusal --
+    naming the refused fields by their column headers (`labelOf`). */
+const runner = useActionRunner(undefined, { labelOf })
 const actionError = runner.error
 const running = runner.running
 

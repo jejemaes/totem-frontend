@@ -42,6 +42,45 @@ export interface RunnableAction<I, R> {
   run(input: I): Promise<R | void> | R | void
 }
 
+export interface ActionRunnerOptions {
+  /**
+   * The label of a field, for a container with no field to put a refusal on
+   * -- a list, a card grid, a selection bar. Given, a refusal keyed by field
+   * names its fields in the banner (`Name, Date: Required to confirm the
+   * expense.`); absent -- a form, whose fields show their own message -- the
+   * banner keeps the bare message.
+   */
+  labelOf?: (field: string) => string
+}
+
+/** A public API name as a reader would say it: `amount_subtotal` -> `Amount subtotal`. */
+export function humanizeField(name: string): string {
+  const words = name.replace(/_+/g, ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/**
+ * One sentence per distinct message, naming the fields it was given for, in
+ * the order the backend listed them.
+ *
+ * The backend refuses a bulk confirm with the SAME message on every missing
+ * field: joined as they came, the banner read "Required to confirm the
+ * expense." four times and named none of them -- the one thing a list, with
+ * no field to highlight, has to say.
+ */
+export function namedRefusal(
+  fields: Record<string, string>,
+  labelOf: (field: string) => string,
+): string {
+  const byMessage = new Map<string, string[]>()
+  for (const [field, message] of Object.entries(fields)) {
+    const labels = byMessage.get(message) ?? []
+    labels.push(labelOf(field))
+    byMessage.set(message, labels)
+  }
+  return [...byMessage].map(([message, labels]) => `${labels.join(', ')}: ${message}`).join(' ')
+}
+
 export type ActionOutcome<R> =
   | { status: 'done'; result: R | void }
   /** Declined, another action already running, or the container gone. */
@@ -85,7 +124,10 @@ function confirmDialog(): AskConfirmation {
     })
 }
 
-export function useActionRunner(ask: AskConfirmation = confirmDialog()): ActionRunner {
+export function useActionRunner(
+  ask: AskConfirmation = confirmDialog(),
+  options: ActionRunnerOptions = {},
+): ActionRunner {
   const running = ref<string | null>(null)
   const error = ref<string | null>(null)
   const fieldErrors = ref<Record<string, string>>({})
@@ -116,19 +158,22 @@ export function useActionRunner(ask: AskConfirmation = confirmDialog()): ActionR
       return disposed ? { status: 'skipped' } : { status: 'done', result }
     } catch (caught) {
       if (disposed) return { status: 'skipped' }
+      const byField =
+        caught instanceof ApiError && caught.fields
+          ? Object.fromEntries(
+              Object.entries(caught.fields).filter(([name]) => name !== NON_FIELD),
+            )
+          : {}
       // `__all__` carries what the backend could not attach to a field. The
       // banner still reads every field message when there is none: a
       // container without fields -- or a form without THAT field -- has
-      // nowhere else to show it.
-      error.value =
-        caught instanceof ApiError
-          ? (caught.fields?.[NON_FIELD] ?? caught.message)
-          : `Could not run “${action.label}”.`
-      if (caught instanceof ApiError && caught.fields) {
-        fieldErrors.value = Object.fromEntries(
-          Object.entries(caught.fields).filter(([name]) => name !== NON_FIELD),
-        )
-      }
+      // nowhere else to show it. A container names the fields (`labelOf`).
+      if (!(caught instanceof ApiError)) error.value = `Could not run “${action.label}”.`
+      else if (caught.fields?.[NON_FIELD]) error.value = caught.fields[NON_FIELD]
+      else if (options.labelOf && Object.keys(byField).length) {
+        error.value = namedRefusal(byField, options.labelOf)
+      } else error.value = caught.message
+      fieldErrors.value = byField
       return { status: 'failed' }
     } finally {
       running.value = null

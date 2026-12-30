@@ -44,7 +44,7 @@ import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import { RECORD_BROWSER, type RecordViewMode } from '@/components/records/context'
 import type { RecordSource } from '@/components/records/recordSource'
-import { useActionRunner } from '@/composables/useActionRunner'
+import { humanizeField, useActionRunner } from '@/composables/useActionRunner'
 import { useFilter, type RecordFilters } from '@/composables/useFilter'
 
 import { createViewSlot } from './recordBrowser'
@@ -153,7 +153,12 @@ watch(
   },
 )
 
-const runner = useActionRunner()
+// A refused field named as the mounted view shows it -- a table's column
+// header -- else its API name humanized: the selection bar has no field to
+// highlight, the banner is all the user gets.
+const runner = useActionRunner(undefined, {
+  labelOf: (field) => views.current()?.labelOf?.(field) ?? humanizeField(field),
+})
 const { running, error: actionError } = runner
 
 /**

@@ -4,7 +4,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NON_FIELD } from '@/api/client'
 import type { Confirmation, RecordAction } from '@/components/actions/actions'
 
-import { useActionRunner, type ActionRunner, type AskConfirmation } from './useActionRunner'
+import {
+  humanizeField,
+  namedRefusal,
+  useActionRunner,
+  type ActionRunner,
+  type ActionRunnerOptions,
+  type AskConfirmation,
+} from './useActionRunner'
 
 type Doc = { id: string; state: string }
 
@@ -22,11 +29,11 @@ function deferred<T>() {
 }
 
 /** Runs the composable in a bare scope -- no component, no PrimeVue. */
-function mount(ask: AskConfirmation = async () => true) {
+function mount(ask: AskConfirmation = async () => true, options: ActionRunnerOptions = {}) {
   const scope = effectScope()
   let runner!: ActionRunner
   scope.run(() => {
-    runner = useActionRunner(ask)
+    runner = useActionRunner(ask, options)
   })
   return { runner, scope }
 }
@@ -167,5 +174,54 @@ describe('useActionRunner', () => {
     const { runner } = mount()
     expect(await runner.execute(action({ run }), [])).toEqual({ status: 'skipped' })
     expect(run).not.toHaveBeenCalled()
+  })
+})
+
+/** What the backend answers a bulk confirm missing four fields: one message, four times. */
+const BULK_REFUSAL = new ApiError('Required. Required. Required.', 422, {
+  name: 'Required to confirm the expense.',
+  date: 'Required to confirm the expense.',
+  amount_subtotal: 'Required to confirm the expense.',
+})
+
+describe('naming the refused fields', () => {
+  it('humanizes an API name', () => {
+    expect(humanizeField('amount_subtotal')).toBe('Amount subtotal')
+    expect(humanizeField('date')).toBe('Date')
+  })
+
+  it('says a shared message once, naming every field, in the order given', () => {
+    expect(
+      namedRefusal(
+        { name: 'Required.', date: 'Must be past.', amount: 'Required.' },
+        humanizeField,
+      ),
+    ).toBe('Name, Amount: Required. Date: Must be past.')
+  })
+
+  it('names the fields in a container, by the labels it lends', async () => {
+    const labels: Record<string, string> = { amount_subtotal: 'Subtotal' }
+    const { runner } = mount(undefined, {
+      labelOf: (field) => labels[field] ?? humanizeField(field),
+    })
+    await runner.execute(action({ run: () => Promise.reject(BULK_REFUSAL) }), [doc])
+    expect(runner.error.value).toBe('Name, Date, Subtotal: Required to confirm the expense.')
+    expect(runner.fieldErrors.value).toEqual(BULK_REFUSAL.fields)
+  })
+
+  it('keeps the bare message in a form, whose fields show their own', async () => {
+    const { runner } = mount()
+    await runner.execute(action({ run: () => Promise.reject(BULK_REFUSAL) }), [doc])
+    expect(runner.error.value).toBe('Required. Required. Required.')
+  })
+
+  it('prefers what the backend could not attach to a field', async () => {
+    const { runner } = mount(undefined, { labelOf: humanizeField })
+    const refused = new ApiError('Validation error.', 422, {
+      [NON_FIELD]: 'Already confirmed.',
+      date: 'Required.',
+    })
+    await runner.execute(action({ run: () => Promise.reject(refused) }), [doc])
+    expect(runner.error.value).toBe('Already confirmed.')
   })
 })
