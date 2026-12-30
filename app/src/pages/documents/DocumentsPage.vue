@@ -24,9 +24,10 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { can } from '@/auth/permissions'
 import ViewSwitcher from '@/components/ViewSwitcher.vue'
-import { VIEW_TYPE_KEY, viewTypeFromQuery, type ViewType } from '@/components/viewSwitcher'
+import type { ViewType } from '@/components/viewSwitcher'
 import { uploadedToast } from '@/components/upload/upload'
 import UploadButton from '@/components/upload/UploadButton.vue'
+import { useViewType } from '@/composables/useViewType'
 import {
   DOCUMENT_MAX_UPLOAD_BYTES,
   DOCUMENT_MAX_UPLOAD_COUNT,
@@ -50,18 +51,13 @@ const total = ref<number | null>(null)
 /** Cards first: a document is recognised by its preview before its name. */
 const VIEWS: readonly ViewType[] = ['card', 'list']
 
-const viewType = computed<ViewType>(() => viewTypeFromQuery(route.query, VIEWS))
+/** A switch keeps the filters and the folder, and goes back to page 1: see viewTypeQuery. */
+const { viewType, setViewType } = useViewType(VIEWS)
 
 /** Narrowed for the file manager: VIEWS offers no chart, so anything else is the table. */
 const managerViewType = computed<'card' | 'list'>(() =>
   viewType.value === 'card' ? 'card' : 'list',
 )
-
-function setViewType(view: ViewType): void {
-  // `page` and `page_size` go: the two views page by different sizes.
-  const { page: _page, page_size: _pageSize, ...kept } = route.query
-  void router.replace({ query: { ...kept, [VIEW_TYPE_KEY]: view } })
-}
 
 /** Why the last upload was refused; cleared by the next pick. */
 const uploadError = ref<string | null>(null)

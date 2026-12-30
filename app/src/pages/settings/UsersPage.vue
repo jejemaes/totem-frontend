@@ -15,7 +15,8 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { can } from '@/auth/permissions'
 import ViewSwitcher from '@/components/ViewSwitcher.vue'
-import { VIEW_TYPE_KEY, viewTypeFromQuery, type ViewType } from '@/components/viewSwitcher'
+import type { ViewType } from '@/components/viewSwitcher'
+import { useViewType } from '@/composables/useViewType'
 import UserCardView from '@/views/settings/UserCardView.vue'
 import UserListView from '@/views/settings/UserListView.vue'
 
@@ -31,16 +32,8 @@ const total = ref<number | null>(null)
 /** The views this page has, in the switcher's order. */
 const VIEWS: readonly ViewType[] = ['list', 'card']
 
-const viewType = computed<ViewType>(() => viewTypeFromQuery(route.query, VIEWS))
-
-function setViewType(view: ViewType): void {
-  // `replace`, like every other key of this query string: a switch is not a
-  // place to go Back to. Everything else is kept -- the filters above all.
-  // `page` and `page_size` go: the two views page by different sizes (10 rows,
-  // 12 cards), and page 3 of one is not page 3 of the other.
-  const { page: _page, page_size: _pageSize, ...kept } = route.query
-  void router.replace({ query: { ...kept, [VIEW_TYPE_KEY]: view } })
-}
+/** A switch keeps the filters and goes back to page 1: see viewTypeQuery. */
+const { viewType, setViewType } = useViewType(VIEWS)
 
 function openRecord(id: string): void {
   // route.query carried along, so Back from the form lands on the same page,

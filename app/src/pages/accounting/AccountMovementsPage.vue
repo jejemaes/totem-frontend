@@ -22,7 +22,8 @@ import { can } from '@/auth/permissions'
 import type { Crumb } from '@/components/breadcrumbs'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import ViewSwitcher from '@/components/ViewSwitcher.vue'
-import { VIEW_TYPE_KEY, viewTypeFromQuery, type ViewType } from '@/components/viewSwitcher'
+import type { ViewType } from '@/components/viewSwitcher'
+import { useViewType } from '@/composables/useViewType'
 import { displayAccount, fetchAccount, formatAmount, type AccountDetail } from '@/resources/accounts'
 import AccountMovementChartView from '@/views/accounting/AccountMovementChartView.vue'
 import AccountMovementListView from '@/views/accounting/AccountMovementListView.vue'
@@ -51,13 +52,12 @@ const groupCount = ref<number | null>(null)
 /** The views this page has: a `?view_type=card` link falls back to the list. */
 const VIEWS: readonly ViewType[] = ['list', 'chart']
 
-const viewType = computed<ViewType>(() => viewTypeFromQuery(route.query, VIEWS))
-
-function setViewType(view: ViewType): void {
-  // `replace`, like every other key of this query string: a switch is not a
-  // place to go Back to. Everything else is kept -- the filters above all.
-  void router.replace({ query: { ...route.query, [VIEW_TYPE_KEY]: view } })
-}
+/**
+ * A switch keeps the filters and goes back to page 1: see viewTypeQuery. The
+ * chart has no page, and the one kept across it would bring the table back on
+ * a page left long ago.
+ */
+const { viewType, setViewType } = useViewType(VIEWS)
 const account = ref<AccountDetail | null>(null)
 
 // The race-ticket idiom of useResourceList: an older response landing last

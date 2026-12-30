@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { viewTypeFromQuery } from './viewSwitcher'
+import { viewTypeFromQuery, viewTypeQuery } from './viewSwitcher'
 
 describe('viewTypeFromQuery', () => {
   it('reads the view asked for', () => {
@@ -26,5 +26,27 @@ describe('viewTypeFromQuery', () => {
 
   it('reads the card view on a page that has one', () => {
     expect(viewTypeFromQuery({ view_type: 'card' }, ['list', 'card'])).toBe('card')
+  })
+})
+
+describe('viewTypeQuery', () => {
+  it('switches the view and goes back to the first page', () => {
+    expect(viewTypeQuery({ view_type: 'list', page: '3', page_size: '50' }, 'card')).toEqual({
+      view_type: 'card',
+    })
+  })
+
+  it('keeps the filters and the ordering', () => {
+    const query = { search: 'rent', status: ['draft', 'done'], ordering: '-date', page: '2' }
+    expect(viewTypeQuery(query, 'chart')).toEqual({
+      search: 'rent',
+      status: ['draft', 'done'],
+      ordering: '-date',
+      view_type: 'chart',
+    })
+  })
+
+  it('writes the view on a query that had none', () => {
+    expect(viewTypeQuery({}, 'list')).toEqual({ view_type: 'list' })
   })
 })

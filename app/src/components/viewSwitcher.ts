@@ -31,3 +31,22 @@ export function viewTypeFromQuery(
   const value = Array.isArray(raw) ? raw[0] : raw
   return offered.find((view) => view === value) ?? offered[0]
 }
+
+/** What a switch drops: the two views page by different sizes (10 rows, 12 cards). */
+const PAGE_KEYS: readonly string[] = ['page', 'page_size']
+
+/**
+ * The query string after a switch to `view`: everything kept -- the filters
+ * and the ordering above all -- but the page, back to the first.
+ *
+ * Page 3 of the table is no particular page of the cards, and a page kept
+ * across a chart (which has none) would bring the table back on a page the
+ * user left long ago. The selection goes too, but that is the container's:
+ * it is no key of the URL.
+ */
+export function viewTypeQuery(query: QueryLike, view: ViewType): QueryLike {
+  const kept = Object.fromEntries(
+    Object.entries(query).filter(([key]) => !PAGE_KEYS.includes(key)),
+  )
+  return { ...kept, [VIEW_TYPE_KEY]: view }
+}
