@@ -1,6 +1,9 @@
 <script setup lang="ts">
 /*
- * The trash button of a list row, with its confirmation.
+ * A trash button, with its confirmation, for a record shown OUTSIDE a
+ * <ListView> -- a node of DocumentTagCategoryTreeView. A list row's trash is a
+ * record action instead (`deleteAction` in actions.ts, `<ListView :actions>`),
+ * which also sends the request and shows the refusal; this predates it.
  *
  * Every list view carried the same Button and the same `confirm.require()`
  * call, identical but for two strings: the question and the sentence saying

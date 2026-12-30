@@ -259,10 +259,11 @@ serves create and edit; the difference is only the scopes.
    `useFilter` reads the URL unless told not to, and a list in a modal would pick up the host
    page's filters — then a `<ListView>` (see *The generic list framework*) given `fetch-page`,
    `filters`, `sort-field`, `sortable`, `page-size`, `sync-url` and a `storage-key`, with
-   `<MultiRecordFilters>` in its `#header`, an `#empty` block, one `<Field>` per column and the
-   row's buttons in `#actions`. The pencil emits `open`; ListView's `loaded` is re-emitted.
-   Whatever the view reads from a row outside a column (the name a `<DeleteButton>` quotes)
-   goes in `extra-fields`, or hiding that column in the cog blanks it.
+   `<MultiRecordFilters>` in its `#header`, an `#empty` block, one `<Field>` per column, the
+   pencil in `#actions` and every other row button as a record action in `:actions` (the trash
+   is `deleteAction(...)`, see *Record actions*). The pencil emits `open`; ListView's `loaded`
+   is re-emitted. Whatever the view reads from a row outside a column (the name a delete
+   confirmation quotes) goes in `extra-fields`, or hiding that column in the cog blanks it.
 3. In `app/src/pages/<feature>/XxxsPage.vue`: the header, the **New** link, and
    `<XxxListView sync-url @open="..." @loaded="...">`, `open` pushing the edit route with
    `route.query`.
@@ -400,9 +401,11 @@ the view's `on-save` and is written to `form.fieldErrors` as a new object.
 Payloads are built **key by key** in local `createPayload(values)` / `updatePayload(changed)`
 helpers — never by copying the draft. See *the PATCH asymmetry* below for why that is not
 pedantry. Deletes go through `useConfirm()` — inside `<FormView>` for a form — and the dialog is
-mounted once in `AdminLayout`. A list row's trash is
-`<DeleteButton label="Delete this X?" :message="..." @confirm="remove(row)">` (`components/list/`):
-it asks and emits, the view still sends the request and shows the refusal.
+mounted once in `AdminLayout`. A list row's trash is a record action,
+`deleteAction({ permission, header, message: (row) => …, remove: (row) => deleteXxx(row.id) })`
+in `<ListView :actions>`: the confirmation, the request, the refusal in ListView's banner and
+the reload are ListView's. `<DeleteButton>` (`components/list/`) remains for a trash outside a
+`<ListView>` -- the one user is `DocumentTagCategoryTreeView`.
 
 `<Form>` works on a **copy** of `data`, keeps a baseline, and emits `save: [values, changed]` — a
 create sends `values`, an update sends `changed`. It watches `props.data` on identity, never
@@ -413,10 +416,14 @@ the buttons (submit is `:disabled="!isNew && !dirty"`). Fields declare themselve
 ### Record actions
 
 `components/actions/actions.ts` declares an action ONCE for every container acting on records:
-a card's "⋮" menu (`menu`) and the column of buttons beside a form (`<FormView :actions>`). A
-`RecordAction<R>` has a `key`, `label`, `icon`
-(`pi pi-…`), `severity`, `permission`, `condition(record)`, `confirm` (`{header, message}`),
-`multi`, `reload` and `run(records)`. `visibleActions` decides what shows.
+a card's "⋮" menu (`menu`), a list row's buttons (`<ListView :actions>`, after the `#actions`
+slot, `secondary` unless told otherwise) and the column of buttons beside a form
+(`<FormView :actions>`). A `RecordAction<R>` has a `key`, `label`, `icon`
+(`pi pi-…`), `severity`, `permission`, `condition(record)`, `confirm` (a `Confirmation`
+`{header, message, accept?, danger?}`, or a function of the records when it quotes them),
+`multi`, `reload` and `run(records)`. `visibleActions` decides what shows. `deleteAction()`
+builds a list's or a card's delete -- never a form's, whose `<FormView>` Delete leaves the
+record.
 
 - **`run` always receives an ARRAY** -- `[record]` from a form or a card, the selection from a
   list -- so one declaration serves all three. **`multi` is OFF by default**: an action is offered
