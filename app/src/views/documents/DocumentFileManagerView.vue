@@ -5,7 +5,7 @@
  * says (`viewType`: the page owns `?view_type=`, as on every switchable page).
  *
  * Router-free like every view. The selected folder is NOT state of its own: it
- * is the two INVISIBLE filters of documentFilters.ts, `folder` and
+ * is the two INVISIBLE filters of documentSource.ts, `folder` and
  * `folder_tree`, in a filter set created HERE and handed to the mounted view
  * (`filter`) -- one set the panel writes and the list sends. So the list's
  * `useResourceList` stays the one writer of the URL, a folder survives a
@@ -30,7 +30,6 @@ import type { DocumentFolderTreeNode } from '@/resources/documentFolders'
 import type { DocumentFilters } from '@/resources/documents'
 
 import DocumentCardView from './DocumentCardView.vue'
-import { DOCUMENT_FILTER_FIELDS } from './documentFilters'
 import {
   ALL_DOCUMENTS_KEY,
   folderFiltersFor,
@@ -43,6 +42,7 @@ import {
 } from './documentFolderTree'
 import DocumentFolderTreeView from './DocumentFolderTreeView.vue'
 import DocumentListView from './DocumentListView.vue'
+import { DOCUMENT_SOURCE } from './documentSource'
 
 const props = withDefaults(
   defineProps<{
@@ -69,7 +69,9 @@ const rootId = props.rootFolderId
 /** A computed, not a bare `can()` call: `can()` instantiates the store each time. */
 const canReadFolders = computed(() => can('totem.documentfolder.read'))
 
-const filter = useFilter<DocumentFilters>(DOCUMENT_FILTER_FIELDS, { syncUrl: props.syncUrl })
+const filter = useFilter<DocumentFilters>(DOCUMENT_SOURCE.filterFields, {
+  syncUrl: props.syncUrl,
+})
 
 /*
  * A confined manager must never send blank folder filters: they would mean

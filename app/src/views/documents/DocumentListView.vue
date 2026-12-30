@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /*
- * The documents as a table, with the SAME filter bar as DocumentCardView -- one
- * declaration, documentFilters.ts, so a switch between the two keeps the
- * filters. Router-free like every view: see ContactTagListView for the contract.
+ * The documents as a table, on the SAME source as DocumentCardView --
+ * documentSource.ts: the fetch, the sort, the filters, the row actions
+ * (Download, Delete). A switch between the two keeps the filters, and a
+ * document does the same things however it is drawn. Router-free like every
+ * view: see ContactTagListView for the contract.
  */
 import Button from 'primevue/button'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import { formatFileSize } from '@/components/fileSize'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import Field from '@/components/list/Field.vue'
@@ -17,17 +18,13 @@ import ListView from '@/components/list/ListView.vue'
 import { useFilter, type RecordFilters } from '@/composables/useFilter'
 import { displayContact } from '@/resources/contacts'
 import {
-  deleteDocument,
   documentIcon,
-  DOCUMENT_SORTABLE,
-  listDocuments,
   type DocumentFilters,
   type DocumentRow,
 } from '@/resources/documents'
 import { displayUser } from '@/resources/users'
 
-import { DOWNLOAD_DOCUMENT } from './documentActions'
-import { DOCUMENT_FILTER_FIELDS } from './documentFilters'
+import { DOCUMENT_SOURCE } from './documentSource'
 import { startDocumentDrag } from './documentFolderTree'
 
 const props = withDefaults(
@@ -60,7 +57,7 @@ const canUpdate = computed(() => can('totem.document.update'))
 const { filters, setFilters, updateFilters, activeFilters } =
   props.filter ??
   useFilter<DocumentFilters>(
-    DOCUMENT_FILTER_FIELDS,
+    DOCUMENT_SOURCE.filterFields,
     // EXPLICIT: useFilter reads the URL by default.
     { syncUrl: props.syncUrl },
   )
@@ -70,17 +67,6 @@ function document(row: ListRow): DocumentRow {
   return row as DocumentRow
 }
 
-/** The SAME Download as the cards' "⋮": a text has no file to save. */
-const ACTIONS: RecordAction<DocumentRow>[] = [
-  DOWNLOAD_DOCUMENT,
-  deleteAction<DocumentRow>({
-    permission: 'totem.document.delete',
-    header: 'Delete this document?',
-    message: (document) => `“${document.name}” will be deleted, with its file.`,
-    remove: (document) => deleteDocument(document.id),
-  }),
-]
-
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
@@ -88,26 +74,18 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 
 <template>
   <div class="documents">
-    <!-- Sorted newest first, the backend's own default ordering. `name` and
-         `file` are read by the row's buttons whatever the columns: the
-         confirmation quotes the name, the download needs the URL. -->
     <ListView
       ref="list"
-      :fetch-page="listDocuments"
+      :source="DOCUMENT_SOURCE"
       :filters="filters"
-      sort-field="create_date"
-      :sort-order="-1"
-      :sortable="DOCUMENT_SORTABLE"
       :page-size="pageSize"
       :sync-url="syncUrl"
       storage-key="documents"
-      :extra-fields="['name', 'file']"
-      :actions="ACTIONS"
       @loaded="emit('loaded', $event)"
     >
       <template #header="{ loading, reload }">
         <MultiRecordFilters
-          :fields="DOCUMENT_FILTER_FIELDS"
+          :fields="DOCUMENT_SOURCE.filterFields"
           :filters="filters"
           :active-filters="activeFilters"
           :loading="loading"

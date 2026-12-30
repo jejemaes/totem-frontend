@@ -38,7 +38,10 @@
  * belong in `extra-fields`; in dev, the former warns.
  *
  * Like every view, it knows no route and no resource: `fetchPage` is a
- * callback, so the layering rule holds and a Dialog can mount it as is.
+ * callback, so the layering rule holds and a Dialog can mount it as is. A
+ * `source` (records/recordSource.ts) hands it the fetch, the sort, the extra
+ * fields, the "⋮" (its record actions) and the selection actions in one
+ * prop; a prop given beside it wins.
  */
 import Button from 'primevue/button'
 import Card from 'primevue/card'
@@ -73,6 +76,7 @@ import {
   selectionFromIds,
   type Selection,
 } from '@/components/list/selection'
+import { resolveSource, type RecordSource } from '@/components/records/recordSource'
 import { useActionRunner } from '@/composables/useActionRunner'
 import { usePublishedRecordSet } from '@/composables/usePublishedRecordSet'
 import { useResourceList, type ListFetcher } from '@/composables/useResourceList'
@@ -91,7 +95,10 @@ import { CARD_CONTEXT } from './context'
 
 const props = withDefaults(
   defineProps<{
-    fetchPage: ListFetcher<R, F>
+    /** What a resource's views share -- read once, like the props it stands for. */
+    source?: RecordSource<R, F>
+    /** Required, here or in `source`. */
+    fetchPage?: ListFetcher<R, F>
     /** From useFilter. Any change returns to page 1. */
     filters?: F
     /** The filters the screen fixes and the user cannot change: see ListView's. */
@@ -138,20 +145,24 @@ const props = withDefaults(
     onClick?: (record: R) => void
   }>(),
   {
+    source: undefined,
+    fetchPage: undefined,
     filters: undefined,
     domain: undefined,
-    sortField: null,
-    sortOrder: 1,
+    // Undefined, not their defaults: a default would hide the source's value
+    // (see resolveSource).
+    sortField: undefined,
+    sortOrder: undefined,
     sortable: undefined,
     pageSize: 12,
     paginator: 'full',
     syncUrl: false,
     mode: 'display',
     selectable: false,
-    selectionActions: () => [],
+    selectionActions: undefined,
     selection: () => [],
-    menu: () => [],
-    extraFields: () => [],
+    menu: undefined,
+    extraFields: undefined,
     emptyText: 'No record yet.',
     onClick: undefined,
   },
@@ -209,14 +220,26 @@ const selecting = computed(() => props.mode === 'selection')
 /** A checkbox per card: selection mode, or a selectable grid. */
 const checkable = computed(() => selecting.value || props.selectable)
 
-const list = useResourceList<R, F>({
+/** The props a source stands for, merged with it once: neither is swapped
+    under a mounted grid. The "⋮" is the source's record actions. */
+const settings = resolveSource(props.source, {
   fetchPage: props.fetchPage,
-  filters: props.filters,
-  domain: () => props.domain ?? {},
-  pageSize: props.pageSize,
   sortField: props.sortField,
   sortOrder: props.sortOrder,
   sortable: props.sortable,
+  extraFields: props.extraFields,
+  recordActions: props.menu,
+  selectionActions: props.selectionActions,
+})
+
+const list = useResourceList<R, F>({
+  fetchPage: settings.fetchPage,
+  filters: props.filters,
+  domain: () => props.domain ?? {},
+  pageSize: props.pageSize,
+  sortField: settings.sortField,
+  sortOrder: settings.sortOrder,
+  sortable: settings.sortable,
   syncUrl: props.syncUrl && !selecting.value,
   fields: () => [...requested.value],
   // The <Field>s declare during the first render, after this setup.
@@ -226,7 +249,7 @@ const list = useResourceList<R, F>({
 const { rows, total, loading, error, first, pageSize, isInitialLoad } = list
 
 onMounted(() => {
-  requested.value = new Set(requestedCardFields(declared, props.extraFields))
+  requested.value = new Set(requestedCardFields(declared, settings.extraFields))
   void list.reload()
 })
 
@@ -373,7 +396,7 @@ async function runSelectionAction(action: SelectionAction<F>): Promise<void> {
 const selectionMenuRef = ref<InstanceType<typeof Menu> | null>(null)
 
 const selectionItems = computed(() =>
-  selectionMenuItems(props.selectionActions, can, running.value !== null, (action) => {
+  selectionMenuItems(settings.selectionActions, can, running.value !== null, (action) => {
     void runSelectionAction(action)
   }),
 )
@@ -385,8 +408,10 @@ const menuItems = shallowRef<MenuItem[]>([])
     card whose every entry is hidden must not show a "⋮" opening on nothing. */
 const menus = computed(() => {
   const byId = new Map<string, MenuItem[]>()
-  if (!props.menu.length || isInitialLoad.value) return byId
-  for (const record of rows.value) byId.set(rowKey(record), cardMenuItems(props.menu, record, can, runAction))
+  if (!settings.recordActions.length || isInitialLoad.value) return byId
+  for (const record of rows.value) {
+    byId.set(rowKey(record), cardMenuItems(settings.recordActions, record, can, runAction))
+  }
   return byId
 })
 
@@ -505,7 +530,7 @@ defineExpose({ reload: list.reload, reset: list.reset })
 
     <!-- ONE popup for every card, filled on open: a Menu per card would mount
          a dozen overlays nobody opens. -->
-    <Menu v-if="menu.length" ref="menuRef" :model="menuItems" popup />
+    <Menu v-if="settings.recordActions.length" ref="menuRef" :model="menuItems" popup />
     <Menu v-if="selectable" ref="selectionMenuRef" :model="selectionItems" popup />
   </div>
 </template>
