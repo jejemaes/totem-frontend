@@ -3,13 +3,17 @@
  * /website/pages: the page chrome around WebsitePageListView, and the ONE place
  * that knows what opening a row means here -- a route push. The view itself has
  * no router, which is what lets it open in a Dialog elsewhere.
+ *
+ * The filter bar is RecordBrowser's, above the view, over WEBSITE_PAGE_SOURCE.
  */
 import Button from 'primevue/button'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { can } from '@/auth/permissions'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import WebsitePageListView from '@/views/website/WebsitePageListView.vue'
+import { WEBSITE_PAGE_SOURCE } from '@/views/website/websitePageSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,6 +46,15 @@ function openRecord(id: string): void {
       </RouterLink>
     </header>
 
-    <WebsitePageListView sync-url @open="openRecord" @loaded="total = $event" />
+    <RecordBrowser
+      :source="WEBSITE_PAGE_SOURCE"
+      view-type="list"
+      sync-url
+      search-placeholder="Search a page title or slug…"
+    >
+      <template #list>
+        <WebsitePageListView @open="openRecord" @loaded="total = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>
