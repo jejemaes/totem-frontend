@@ -9,23 +9,17 @@ import {
   inject,
   onMounted,
   onScopeDispose,
-  shallowRef,
   useTemplateRef,
   watch,
   type FunctionalComponent,
 } from 'vue'
 
 import { can } from '@/auth/permissions'
-import { visibleButtons, type ActionEntry, type RecordAction } from '@/components/actions/actions'
-import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import { RECORD_EDITOR } from '@/components/records/editorContext'
-import { useActionRunner } from '@/composables/useActionRunner'
-import { useLeaveConfirmation } from '@/composables/useLeaveConfirmation'
 import type { ResourceForm } from '@/composables/useResourceForm'
 
 import type { FormData } from './context'
 import Form from './Form.vue'
-import RecordPager from './RecordPager.vue'
 
 /*
  * Everything drawn AROUND the fields of a create/edit screen: the load, save,
@@ -46,20 +40,17 @@ import RecordPager from './RecordPager.vue'
  * NOT part of <Form>'s contract, and it widens nothing there: this is one more
  * consumer of <Form>, exactly like `MultiRecordFilters`.
  *
- * `actions` -- record actions (actions/actions.ts), the same declarations a
- * card's menu takes -- are drawn here too, as a column of buttons beside the
- * card: the view declares WHAT each one does, closing over its own resource
- * module; this owns how it runs. Their condition reads `form.record`, the
- * STORED record: an unsaved edit neither offers nor hides an action. They
- * are disabled while the form is dirty -- an action acts on what is stored,
- * and the reload after it would throw the edit away -- and absent on a
- * create form, which has no record to act on.
+ * What surrounds ONE record and is not its form -- the record actions, Delete
+ * among them, the record pager and the breadcrumbs in the page header, the
+ * leave confirmation -- is NOT drawn here: a page form sits in a RecordEditor
+ * (containers/), which draws all of it, and this lends it the form's state
+ * (RECORD_EDITOR, records/editorContext.ts). They used to be drawn here, and
+ * each form view declared its own actions -- some twice, beside a list's.
  *
- * Under a RecordEditor (containers/), the editor draws all of that instead --
- * the actions, Delete as one of them, the record pager, the breadcrumbs, the
- * leave confirmation -- and this lends it the form's state (RECORD_EDITOR,
- * records/editorContext.ts). Mounted alone, in a Dialog, it keeps its own
- * Delete button.
+ * Mounted alone -- in a Dialog -- this keeps the one thing a Dialog form needs
+ * of all that: its own Delete button, in the actions row. A form in `page`
+ * mode outside an editor would have no way out guarded and no pager: dev
+ * warns.
  */
 const props = withDefaults(
   defineProps<{
@@ -88,15 +79,6 @@ const props = withDefaults(
     cancellable?: boolean
     /** Replaces `form.save`, for a caller that has state of its own to reset first. */
     onSave?: (values: FormData, changed?: FormData) => void
-    /**
-     * Record actions, stacked beside the card (above the fields in a Dialog).
-     * Separators are ignored: a column of buttons has nothing to separate. A
-     * view's `RecordAction<XxxDetail>[]` is accepted as is: typed on `object`,
-     * which an `interface` detail satisfies where `Record<string, unknown>`
-     * (an index signature) would not, and `condition` / `run` are declared as
-     * methods, whose parameters TypeScript checks bivariantly.
-     */
-    actions?: readonly ActionEntry<object>[]
   }>(),
   {
     mode: 'page',
@@ -108,7 +90,6 @@ const props = withDefaults(
     readonly: false,
     cancellable: true,
     onSave: undefined,
-    actions: () => [],
   },
 )
 
@@ -156,7 +137,6 @@ const {
   deleting,
   deleteError,
   saved,
-  deleted,
 } = props.form
 
 /** How long the "Saved." banner stays, in ms: long enough to be read, short
@@ -185,18 +165,7 @@ const canDelete = computed(
 const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef')
 const dirty = computed(() => (formRef.value?.dirty ?? false) || externalDirty.value)
 
-/*
- * "Discard your changes?" on any navigation away from a routed form with an
- * edit in progress -- the record pager included. Not in a Dialog: its opener
- * owns the way out, and a route change destroying it is that page's business.
- *
- * Two navigations are ours and must NOT ask: the redirect a create starts to
- * the new record's route (the draft still differs from the blank form it was
- * typed into, but it is stored), and the way out after a delete (there is no
- * record left to keep editing). Both flags are set before the navigation
- * starts.
- */
-/** The RecordEditor around this form, if any: then the page chrome is its own. */
+/** The RecordEditor around this form, if any -- every page form has one. */
 const editor = inject(RECORD_EDITOR, null)
 
 if (editor) {
@@ -217,81 +186,14 @@ if (editor) {
     })
   })
   onScopeDispose(() => detach?.())
-}
-
-if (props.mode === 'page' && !editor) {
-  useLeaveConfirmation(
-    () => dirty.value && !deleted.value && !(isNew.value && saved.value === 'create'),
+} else if (import.meta.env.DEV && props.mode === 'page') {
+  console.warn(
+    `<FormView title="${props.title}">: a page form outside a RecordEditor -- ` +
+      'no leave confirmation, no record pager, no breadcrumbs.',
   )
 }
 
-/**
- * Where the previous / next buttons go: the page's own header, on the title's
- * line -- they move between records, they are not part of the one being
- * edited. Teleported there rather than drawn by each XxxPage, which would have
- * to opt in (and could forget) and has no access to `dirty`.
- *
- * Looked up in onMounted, when the whole page is in the document: during setup
- * the header is not attached yet. Only one page is mounted at a time, so the
- * first `.page__header` is this page's. No header (a page drawing its own
- * chrome) means no buttons, never a teleport warning.
- */
-const pageHeader = shallowRef<HTMLElement | null>(null)
-onMounted(() => {
-  if (props.mode === 'page' && !editor) {
-    pageHeader.value = document.querySelector('.page .page__header')
-  }
-})
-
 watch(() => props.title, (value) => emit('title', value), { immediate: true })
-
-// ------------------------------------------------------------ record actions
-
-const runner = useActionRunner()
-const running = runner.running
-const actionError = runner.error
-
-/** In a computed, like `canDelete`: `can()` instantiates the store. */
-const buttons = computed(() =>
-  record.value && !editor ? visibleButtons(props.actions, [record.value], can) : [],
-)
-
-const actionsDisabled = computed(
-  () => dirty.value || saving.value || deleting.value || running.value !== null,
-)
-
-/**
- * After a run, the form must show what the action stored: from the record it
- * answered when it answered one -- no request, no skeleton --, by a reload
- * when the action asks for one, and not at all otherwise (it opened a Dialog,
- * it changed nothing). Neither when the user moved to another record
- * meanwhile (the pager stays usable): that record is not the one acted on.
- *
- * A refusal keyed by field -- a confirm refused for a missing date -- lands on
- * those fields, through the same `fieldErrors` a save's 422 writes: <Form>
- * already draws them, and drops each one once its field is edited. A field
- * the form does not show only has the banner. Written on the form's own ref,
- * not merged into <Form>: an action runs on a clean form, so no save error is
- * there to lose -- and a save clears them like its own.
- */
-async function runAction(action: RecordAction<object>): Promise<void> {
-  const current = record.value
-  if (!current || actionsDisabled.value) return
-  const outcome = await runner.execute(action, [current])
-  if (record.value !== current) return
-  if (outcome.status === 'failed') {
-    fieldErrors.value = runner.fieldErrors.value
-    return
-  }
-  if (outcome.status !== 'done') return
-  fieldErrors.value = {}
-  const result = outcome.result
-  // The detail its own endpoint answers, whatever its declared type.
-  if (result && typeof result === 'object') {
-    props.form.replace(result as Readonly<Record<string, unknown>>)
-  }
-  else if (action.reload) void props.form.reload()
-}
 
 function save(values: FormData, changed?: FormData): void {
   if (props.onSave) props.onSave(values, changed)
@@ -313,19 +215,6 @@ function askDelete(): void {
 </script>
 
 <template>
-  <!-- Every routed edit form, with nothing to opt into: it draws itself only
-       when the form was opened from a list. Outside the card, so it stays put
-       while the next record loads -- and on a record that failed to load,
-       which the user may simply want to skip. Never in a Dialog. -->
-  <Teleport v-if="pageHeader && !isNew" :to="pageHeader">
-    <RecordPager />
-    <!-- The way back to that list, under the same rule: drawn only when the
-         router stamped a trail on this entry (components/breadcrumbs.ts), so
-         no fallback -- a typed URL keeps the plain title and Cancel. Teleported
-         in last, but put on a row of its own ABOVE the title by CSS. -->
-    <Breadcrumbs class="form-view__crumbs" :current="title" />
-  </Teleport>
-
   <Message v-if="loadError" severity="error" :closable="false" class="page__message">
     <div class="form-view__error">
       <span>{{ loadError }}</span>
@@ -346,17 +235,6 @@ function askDelete(): void {
 
   <Message v-if="error" severity="error" :closable="false" class="page__message">
     {{ error }}
-  </Message>
-
-  <!-- Closable, unlike the save banner: the form under it is untouched. -->
-  <Message
-    v-if="actionError"
-    severity="error"
-    closable
-    class="page__message"
-    @close="actionError = null"
-  >
-    {{ actionError }}
   </Message>
 
   <!-- A save keeps the user on the form, where Save merely turning disabled
@@ -444,93 +322,14 @@ function askDelete(): void {
       </template>
     </component>
 
-    <!-- After the card in the DOM, so the fields come first to the keyboard
-         and a screen reader; above them in a Dialog through `order`. -->
-    <aside v-if="buttons.length" class="form-view__actions" aria-label="Actions">
-      <Button
-        v-for="action in buttons"
-        :key="action.key"
-        :label="action.label"
-        :icon="action.icon"
-        :severity="action.severity ?? 'secondary'"
-        :outlined="!action.severity"
-        :loading="running === action.key"
-        :disabled="actionsDisabled"
-        @click="runAction(action)"
-      />
-      <small v-if="dirty" class="form-view__actions-hint">Save your changes first.</small>
-    </aside>
   </div>
 </template>
 
 <style scoped>
-/* A row of its own above the title in the page's (wrapping, flex) header:
-   `order` lifts it first, whatever the teleport's append put it last. The
-   header's own gap already spaces it from the title. Specific enough to beat
-   Breadcrumbs' own margin, whichever stylesheet loads last. */
-.page__header > .form-view__crumbs {
-  order: -1;
-  flex: 0 0 100%;
-  margin-bottom: -0.25rem;
-}
-
-/*
- * A page form spans the page: 80 % for the card, 20 % for its actions. The
- * column is reserved even when it holds no button -- on a screen declaring no
- * action, or on a record whose conditions hide them all -- so every form has
- * the same width, and walking the pager never makes the card jump when an
- * action appears. A per-screen width (`narrow`, `medium`, `wide`) used to cap
- * the card instead; with the column next to it, one rule fits every screen.
- */
-.form-view__body--page {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 1rem;
-}
-
-.form-view__body--page > .p-card {
-  grid-column: 1;
-  min-width: 0;
-}
-
 .form-view__body--dialog {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-}
-
-.form-view__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-/* A Dialog has no room for a column: a row above the fields. */
-.form-view__body--dialog > .form-view__actions {
-  order: -1;
-  flex-direction: row;
-  flex-wrap: wrap;
-}
-
-/* Too narrow for 20 % to hold a label: one column, the actions as a row under
-   the card -- after it, as in the DOM, so Save stays next to the fields.
-   75rem of VIEWPORT, the sidebar's 16rem included: below it the column falls
-   under ~11rem, where "Change password" and its icon wrap. A container query
-   would need an extra wrapper for the grid to query. */
-@media (max-width: 75rem) {
-  .form-view__body--page {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .form-view__body--page > .form-view__actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-}
-
-.form-view__actions-hint {
-  color: var(--app-muted);
 }
 
 .form-view__skeleton {
