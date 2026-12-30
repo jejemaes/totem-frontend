@@ -1,21 +1,32 @@
 /*
- * The filters of an account's movements, declared once for the two views that
- * show them -- the list and the chart.
+ * What the views of ONE account's movements share -- the list and the chart:
+ * how movements are fetched, filtered and sorted (see records/recordSource.ts).
  *
  * ONE declaration on purpose: the two views read the same query string, and a
  * filter offered by one and not the other would sit in the URL doing nothing
  * after a switch, or be silently dropped by the next write. A function, not a
- * constant, because the category dropdown depends on the account.
+ * constant, because the category dropdown and the domain depend on the
+ * account: a caller showing another account builds another source, and
+ * remounts what reads it.
  *
- * The account itself is NOT a filter: it lives in the path, and each view
- * forces it into its requests -- see AccountMovementListView.
+ * The account itself is NOT a filter: it lives in the path, so it is the
+ * source's DOMAIN -- sent by the list with every request, merged LAST, and
+ * carried by a "Select all", never in the URL, never in the filter dialog.
+ * The chart forces it in its own `fetchGroups`, ChartView having no domain.
  */
 
 import type { FilterFields } from '@/components/filters/filters'
+import { defineRecordSource, type RecordSource } from '@/components/records/recordSource'
 import {
   accountCategoryDisplayNames,
   searchApplicableCategories,
 } from '@/resources/accountCategories'
+import {
+  ACCOUNT_MOVEMENT_SORTABLE,
+  listAccountMovements,
+  type AccountMovementFilters,
+  type AccountMovementRow,
+} from '@/resources/accountMovements'
 import { contactDisplayNames, displayContact, searchContacts } from '@/resources/contacts'
 
 /**
@@ -25,7 +36,7 @@ import { contactDisplayNames, displayContact, searchContacts } from '@/resources
  * form's: offering another account's category would filter on something no
  * movement of this account can carry.
  */
-export function accountMovementFilterFields(accountId: string): FilterFields {
+function accountMovementFilterFields(accountId: string): FilterFields {
   return {
     search: {
       type: 'string',
@@ -87,4 +98,18 @@ export function accountMovementFilterFields(accountId: string): FilterFields {
       help_text: 'Movements on or before this day.',
     },
   }
+}
+
+export function accountMovementSource(
+  accountId: string,
+): RecordSource<AccountMovementRow, AccountMovementFilters> {
+  return defineRecordSource<AccountMovementRow, AccountMovementFilters>({
+    fetchPage: listAccountMovements,
+    filterFields: accountMovementFilterFields(accountId),
+    domain: { account: accountId },
+    // Newest first, the backend's own default.
+    sortField: 'date',
+    sortOrder: -1,
+    sortable: ACCOUNT_MOVEMENT_SORTABLE,
+  })
 }

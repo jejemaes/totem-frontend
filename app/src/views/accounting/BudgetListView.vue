@@ -1,40 +1,24 @@
 <script setup lang="ts">
 /*
- * The budget table, with its filter bar -- and NOTHING that ties it to a
- * route. See ContactTagListView for the contract in full.
- *
- * The one departure from the other lists: this endpoint has no `search`, its
- * free-text filter is `name`. The toolbar box is bound to that key through
- * `searchKey`, on BOTH useFilter and <MultiRecordFilters> -- set on one only,
- * the badge would count the box as a hidden filter, or the box would write a
- * `search` the backend ignores.
+ * The budget table -- and NOTHING that ties it to a route. The fetch, the
+ * sort, the filters and the row's Delete are BUDGET_SOURCE's (budgetSource.ts),
+ * the filter bar its container's. See ContactTagListView for the contract in
+ * full.
  */
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import { deleteAction, type RecordAction } from '@/components/actions/actions'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import type { FilterFields } from '@/components/filters/filters'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
-import {
-  accountDisplayNames,
-  displayAccount,
-  formatAmount,
-  searchAccounts,
-} from '@/resources/accounts'
-import {
-  BUDGET_SORTABLE,
-  deleteBudget,
-  listBudgets,
-  type BudgetFilters,
-  type BudgetRow,
-} from '@/resources/budgets'
-import { displayUser, searchUsers, userDisplayNames } from '@/resources/users'
+import { useRecordFilters } from '@/composables/useRecordFilters'
+import { displayAccount, formatAmount } from '@/resources/accounts'
+import type { BudgetFilters, BudgetRow } from '@/resources/budgets'
+import { displayUser } from '@/resources/users'
+
+import { BUDGET_SOURCE } from './budgetSource'
 
 const props = withDefaults(
   defineProps<{
@@ -57,60 +41,10 @@ const emit = defineEmits<{
 /** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.budget.update'))
 
-/** The key the toolbar box writes: this endpoint's own free-text filter. */
-const SEARCH_KEY = 'name'
-
-/**
- * The filters this screen offers. The key of each entry is the query parameter
- * the API takes and the one that ends up in the URL.
- */
-const FILTER_FIELDS: FilterFields = {
-  name: {
-    type: 'string',
-    label: 'Name',
-    help_text: 'Matches the budget name, case-insensitive.',
-  },
-  account: {
-    type: 'many2one',
-    // Several at once: the backend's `account` is a MultiValue. No "empty"
-    // entry: a budget always has an account, and the field refuses `null`.
-    widget: 'many2many_tags',
-    label: 'Account',
-    help_text: 'Keep the budgets of these accounts.',
-    options: {
-      fetch: searchAccounts,
-      // What labels an account restored from the URL: a filter has no nested
-      // record to show, only the id the link carried.
-      resolve: accountDisplayNames,
-      relationDisplay: displayAccount,
-      permission: 'totem.account.read',
-    },
-  },
-  user: {
-    type: 'many2one',
-    widget: 'many2many_tags',
-    label: 'User',
-    help_text: 'Keep the budgets these users are in charge of.',
-    allowNull: true,
-    nullLabel: 'Nobody',
-    options: {
-      fetch: searchUsers,
-      resolve: userDisplayNames,
-      relationDisplay: displayUser,
-      permission: 'totem.user.read',
-    },
-  },
-  active: {
-    type: 'boolean',
-    label: 'Active',
-    help_text: 'Keep the active budgets, or the archived ones.',
-  },
-}
-
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<BudgetFilters>(
-  FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
-  { syncUrl: props.syncUrl, searchKey: SEARCH_KEY },
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters, activeFilters } = useRecordFilters<BudgetFilters>(
+  BUDGET_SOURCE.filterFields,
+  { syncUrl: props.syncUrl, searchKey: BUDGET_SOURCE.searchKey },
 )
 
 /** A <Field> slot is handed a generic row: the helpers below want a budget. */
@@ -120,46 +54,19 @@ function budget(row: ListRow): BudgetRow {
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-const ACTIONS: RecordAction<BudgetRow>[] = [
-  deleteAction<BudgetRow>({
-    permission: 'totem.budget.delete',
-    header: 'Delete this budget?',
-    message: (budget) => `“${budget.name}” will be removed, with its positions and lines.`,
-    remove: (budget) => deleteBudget(budget.id),
-  }),
-]
-
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
   <ListView
     ref="list"
-    :fetch-page="listBudgets"
+    :source="BUDGET_SOURCE"
     :filters="filters"
-    sort-field="name"
-    :sortable="BUDGET_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     storage-key="budgets"
-    :extra-fields="['name']"
-    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        :search-key="SEARCH_KEY"
-        search-placeholder="Search a budget name…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-chart-pie" />

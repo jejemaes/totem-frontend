@@ -1,31 +1,22 @@
 <script setup lang="ts">
 /*
- * The accounting category table, with its filter bar -- and NOTHING that ties
- * it to a route. See ContactTagListView for the contract in full.
- *
- * The `account` filter is the OWNER, not `applicable_to`: this screen manages
- * categories, so "the ones belonging to BANK" is the question, and mixing the
- * general ones in would make every account look like it owns them.
+ * The accounting category table -- and NOTHING that ties it to a route. The
+ * fetch, the sort, the filters and the row's Delete are
+ * ACCOUNT_CATEGORY_SOURCE's (accountCategorySource.ts), the filter bar its
+ * container's. See ContactTagListView for the contract in full.
  */
 import Button from 'primevue/button'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import { deleteAction, type RecordAction } from '@/components/actions/actions'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import type { FilterFields } from '@/components/filters/filters'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
-import {
-  ACCOUNT_CATEGORY_SORTABLE,
-  deleteAccountCategory,
-  listAccountCategories,
-  type AccountCategoryFilters,
-  type AccountCategoryRow,
-} from '@/resources/accountCategories'
-import { accountDisplayNames, displayAccount, searchAccounts } from '@/resources/accounts'
+import { useRecordFilters } from '@/composables/useRecordFilters'
+import type { AccountCategoryFilters, AccountCategoryRow } from '@/resources/accountCategories'
+import { displayAccount } from '@/resources/accounts'
+
+import { ACCOUNT_CATEGORY_SOURCE } from './accountCategorySource'
 
 const props = withDefaults(
   defineProps<{
@@ -46,37 +37,9 @@ const emit = defineEmits<{
 /** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.accountcategory.update'))
 
-/**
- * The filters this screen offers. The key of each entry is the query parameter
- * the API takes and the one that ends up in the URL.
- */
-const FILTER_FIELDS: FilterFields = {
-  search: {
-    type: 'string',
-    label: 'Search',
-    help_text: 'Matches the category name.',
-  },
-  account: {
-    type: 'many2one',
-    // Several at once: the backend's `account` is a MultiValue, `null` being
-    // the general categories.
-    widget: 'many2many_tags',
-    label: 'Account',
-    help_text: 'Keep the categories owned by these accounts, or the general ones.',
-    allowNull: true,
-    nullLabel: 'General',
-    options: {
-      fetch: searchAccounts,
-      resolve: accountDisplayNames,
-      relationDisplay: displayAccount,
-      permission: 'totem.account.read',
-    },
-  },
-}
-
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<AccountCategoryFilters>(
-  FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters } = useRecordFilters<AccountCategoryFilters>(
+  ACCOUNT_CATEGORY_SOURCE.filterFields,
   { syncUrl: props.syncUrl },
 )
 
@@ -87,46 +50,19 @@ function category(row: ListRow): AccountCategoryRow {
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-const ACTIONS: RecordAction<AccountCategoryRow>[] = [
-  deleteAction<AccountCategoryRow>({
-    permission: 'totem.accountcategory.delete',
-    header: 'Delete this category?',
-    message: (category) =>
-      `“${category.name}” will be removed. Its movements are kept, uncategorised.`,
-    remove: (category) => deleteAccountCategory(category.id),
-  }),
-]
-
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
   <ListView
     ref="list"
-    :fetch-page="listAccountCategories"
+    :source="ACCOUNT_CATEGORY_SOURCE"
     :filters="filters"
-    sort-field="name"
-    :sortable="ACCOUNT_CATEGORY_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     storage-key="account-categories"
-    :extra-fields="['name']"
-    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Search a category name…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-tags" />

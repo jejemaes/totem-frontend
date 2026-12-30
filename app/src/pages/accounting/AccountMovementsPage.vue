@@ -6,13 +6,15 @@
  * The account is fetched here ONLY for the heading and the balance: the list
  * filters on the id alone, so a failed fetch costs the title, never the rows.
  *
- * The view is keyed on the account: vue-router reuses this page when only the
- * param changes, and the view reads its account once -- remounting is what
- * gives it a fresh filter set and a fresh fetcher instead of the old account's.
+ * The container is keyed on the account: vue-router reuses this page when
+ * only the param changes, and the container and its views read their source
+ * once -- remounting is what gives them a fresh filter set and a fresh domain
+ * instead of the old account's.
  *
  * List or chart is `?view_type=`, owned HERE: the switcher is a plain v-model,
- * and the view shown is DERIVED from the route, so it mounts only once the URL
- * says so -- and only the mounted one writes the filters back.
+ * and the slot shown is DERIVED from the route, so it mounts only once the URL
+ * says so -- and only the mounted one writes the filters back. The filter bar
+ * is RecordBrowser's, over the account's source, so it stays put on a switch.
  */
 import Button from 'primevue/button'
 import { computed, onScopeDispose, ref, watch } from 'vue'
@@ -24,14 +26,19 @@ import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import ViewSwitcher from '@/components/ViewSwitcher.vue'
 import type { ViewType } from '@/components/viewSwitcher'
 import { useViewType } from '@/composables/useViewType'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import { displayAccount, fetchAccount, formatAmount, type AccountDetail } from '@/resources/accounts'
 import AccountMovementChartView from '@/views/accounting/AccountMovementChartView.vue'
 import AccountMovementListView from '@/views/accounting/AccountMovementListView.vue'
+import { accountMovementSource } from '@/views/accounting/accountMovementSource'
 
 const route = useRoute()
 const router = useRouter()
 
 const accountId = computed(() => String(route.params.accountId))
+
+/** Rebuilt per account, with the container keyed on it: see above. */
+const source = computed(() => accountMovementSource(accountId.value))
 
 /**
  * The trail when the entry carries none (a typed URL, a shared link). Bare,
@@ -137,24 +144,27 @@ function openRecord(id: string): void {
       </div>
     </header>
 
-    <!-- One at a time, with `v-if`: only the mounted view writes the query
-         string. Keyed on the account, see above. -->
-    <AccountMovementListView
-      v-if="viewType === 'list'"
-      :key="`list-${accountId}`"
-      :account-id="accountId"
+    <!-- One slot at a time: only the mounted view writes the query string.
+         Keyed on the account, see above. -->
+    <RecordBrowser
+      :key="accountId"
+      :source="source"
+      :view-type="viewType"
       sync-url
-      @open="openRecord"
-      @loaded="total = $event"
-      @deleted="onDeleted"
-    />
-    <AccountMovementChartView
-      v-else
-      :key="`chart-${accountId}`"
-      :account-id="accountId"
-      sync-url
-      @loaded="groupCount = $event"
-    />
+      search-placeholder="Search a name or a reference…"
+    >
+      <template #list>
+        <AccountMovementListView
+          :account-id="accountId"
+          @open="openRecord"
+          @loaded="total = $event"
+          @deleted="onDeleted"
+        />
+      </template>
+      <template #chart>
+        <AccountMovementChartView :account-id="accountId" @loaded="groupCount = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>
 

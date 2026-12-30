@@ -7,16 +7,19 @@
  * reaches the positions through the id alone, so a failed fetch costs the
  * title, never the chart.
  *
- * The view is keyed on the budget: vue-router reuses this page when only the
- * param changes, and the view reads its budget once.
+ * The container is keyed on the budget: vue-router reuses this page when only
+ * the param changes, and the view reads its budget once. The filter bar is
+ * RecordBrowser's, over BUDGET_POSITION_SOURCE.
  */
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import type { Crumb } from '@/components/breadcrumbs'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import { formatAmount } from '@/resources/accounts'
 import { fetchBudget, type BudgetDetail } from '@/resources/budgets'
+import { BUDGET_POSITION_SOURCE } from '@/views/accounting/budgetPositionSource'
 import BudgetPositionChartView from '@/views/accounting/BudgetPositionChartView.vue'
 
 const route = useRoute()
@@ -80,11 +83,18 @@ const title = computed(() => budget.value?.name ?? 'Budget chart')
       </div>
     </header>
 
-    <BudgetPositionChartView
+    <!-- Keyed on the budget: the chart reads its id once, and the filter set
+         is the old budget's until remounted. -->
+    <RecordBrowser
       :key="budgetId"
-      :budget-id="budgetId"
+      :source="BUDGET_POSITION_SOURCE"
+      view-type="chart"
       sync-url
-      @loaded="groupCount = $event"
-    />
+      search-placeholder="Search a category…"
+    >
+      <template #chart>
+        <BudgetPositionChartView :budget-id="budgetId" @loaded="groupCount = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>

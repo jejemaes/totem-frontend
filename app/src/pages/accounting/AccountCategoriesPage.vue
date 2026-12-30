@@ -2,13 +2,17 @@
 /*
  * /accounting/categories: the page chrome around AccountCategoryListView, and
  * the ONE place that knows what opening a row means here -- a route push.
+ *
+ * The filter bar is RecordBrowser's, above the view, over ACCOUNT_CATEGORY_SOURCE.
  */
 import Button from 'primevue/button'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { can } from '@/auth/permissions'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import AccountCategoryListView from '@/views/accounting/AccountCategoryListView.vue'
+import { ACCOUNT_CATEGORY_SOURCE } from '@/views/accounting/accountCategorySource'
 
 const route = useRoute()
 const router = useRouter()
@@ -46,6 +50,15 @@ function openRecord(id: string): void {
       </RouterLink>
     </header>
 
-    <AccountCategoryListView sync-url @open="openRecord" @loaded="total = $event" />
+    <RecordBrowser
+      :source="ACCOUNT_CATEGORY_SOURCE"
+      view-type="list"
+      sync-url
+      search-placeholder="Search a category name…"
+    >
+      <template #list>
+        <AccountCategoryListView @open="openRecord" @loaded="total = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>

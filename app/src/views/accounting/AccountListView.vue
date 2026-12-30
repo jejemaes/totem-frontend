@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /*
- * The account table, with its filter bar -- and NOTHING that ties it to a
- * route: the routed page decides what opening a row, or its movements, means.
- * See ContactTagListView for the contract in full.
+ * The account table -- and NOTHING that ties it to a route: the routed page
+ * decides what opening a row, or its movements, means. The fetch, the sort,
+ * the filters and the row's Delete are ACCOUNT_SOURCE's (accountSource.ts),
+ * the filter bar its container's. See ContactTagListView for the contract in
+ * full.
  *
  * Unlike the other lists, a row has a THIRD way out: its movements. That is
  * an event of its own rather than a variant of `open`, so a caller embedding
@@ -13,22 +15,18 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import { deleteAction, type RecordAction } from '@/components/actions/actions'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import type { FilterFields } from '@/components/filters/filters'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
+import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
-  ACCOUNT_SORTABLE,
   amountDirection,
-  deleteAccount,
   formatAmount,
-  listAccounts,
   type AccountFilters,
   type AccountRow,
 } from '@/resources/accounts'
+
+import { ACCOUNT_SOURCE } from './accountSource'
 
 const props = withDefaults(
   defineProps<{
@@ -52,26 +50,9 @@ const emit = defineEmits<{
 const canUpdate = computed(() => can('totem.account.update'))
 const canReadMovements = computed(() => can('totem.accountmovement.read'))
 
-/**
- * The filters this screen offers. The key of each entry is the query parameter
- * the API takes and the one that ends up in the URL.
- */
-const FILTER_FIELDS: FilterFields = {
-  search: {
-    type: 'string',
-    label: 'Search',
-    help_text: 'Matches the code or the name.',
-  },
-  active: {
-    type: 'boolean',
-    label: 'Active',
-    help_text: 'Keep the active accounts, or the archived ones.',
-  },
-}
-
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<AccountFilters>(
-  FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters } = useRecordFilters<AccountFilters>(
+  ACCOUNT_SOURCE.filterFields,
   { syncUrl: props.syncUrl },
 )
 
@@ -82,51 +63,19 @@ function account(row: ListRow): AccountRow {
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-/**
- * An account holding movements cannot be removed: that FK is
- * `on_delete=PROTECT`. The refusal lands in ListView's banner, as-is -- the
- * backend names the reason better than a generic message would.
- */
-const ACTIONS: RecordAction<AccountRow>[] = [
-  deleteAction<AccountRow>({
-    permission: 'totem.account.delete',
-    header: 'Delete this account?',
-    message: (account) =>
-      `“${account.code} · ${account.name}” and its own categories will be removed.`,
-    remove: (account) => deleteAccount(account.id),
-  }),
-]
-
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
   <ListView
     ref="list"
-    :fetch-page="listAccounts"
+    :source="ACCOUNT_SOURCE"
     :filters="filters"
-    sort-field="code"
-    :sortable="ACCOUNT_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     storage-key="accounts"
-    :extra-fields="['code', 'name']"
-    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Search a code or a name…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-book" />
