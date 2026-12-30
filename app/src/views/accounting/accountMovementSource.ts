@@ -29,6 +29,7 @@ import {
   type AccountMovementFilters,
   type AccountMovementRow,
 } from '@/resources/accountMovements'
+import { budgetDisplayNames, searchAccountBudgets } from '@/resources/budgets'
 import { contactDisplayNames, displayContact, searchContacts } from '@/resources/contacts'
 
 /**
@@ -85,6 +86,26 @@ function accountMovementFilterFields(accountId: string): FilterFields {
           { value: 'debit', label: 'Debit (expense)' },
           { value: 'credit', label: 'Credit (revenue)' },
         ],
+      },
+    },
+    // A boolean, not a "null" category: it also keeps the movements filed
+    // under ANOTHER account's category, which `category=null` would miss --
+    // and it is what a budget's or an account's uncategorized count links to.
+    wrongly_categorized: {
+      type: 'boolean',
+      label: 'Wrongly categorized',
+      help_text: 'Yes for the movements with no category or another account\'s, No for the others.',
+    },
+    // ONE budget, not a MultiValue: the backend takes a single id. Narrowed
+    // to this account's budgets -- another account's would keep nothing.
+    wrongly_categorized_budget: {
+      type: 'many2one',
+      label: 'Not in budget',
+      help_text: 'Keep the movements with no category, or one this budget has no position for.',
+      options: {
+        fetch: searchAccountBudgets(accountId),
+        resolve: budgetDisplayNames,
+        permission: 'totem.budget.read',
       },
     },
     // Calendar days, both INCLUSIVE: the backend compares with gte / lte on a

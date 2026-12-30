@@ -78,6 +78,16 @@ export type AccountMovementFilters = {
   date_to?: string
   /** `debit` keeps the negative amounts, `credit` the positive ones. */
   direction?: MovementDirection
+  /**
+   * `true` keeps the movements with no category or another account's,
+   * `false` the others -- the movements an `uncategorized_movement_count` counts.
+   */
+  wrongly_categorized?: boolean
+  /**
+   * A budget's id: its account's movements with no category, or one the
+   * budget has no position for -- what its `uncategorized_movement_count` counts.
+   */
+  wrongly_categorized_budget?: string
 }
 
 export function listAccountMovements(

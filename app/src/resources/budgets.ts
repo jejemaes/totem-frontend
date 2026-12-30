@@ -13,7 +13,14 @@
  */
 
 import { apiDelete, apiFetch, fetchDefaultValues, patchJson, postJson } from '@/api/client'
-import { fetchList, type ListQuery, type Page } from '@/api/list'
+import {
+  fetchAllPages,
+  fetchDisplayNames,
+  fetchList,
+  type ListQuery,
+  type Page,
+} from '@/api/list'
+import type { RelationFetch } from '@/components/form/fields/many2one'
 
 import type { AccountRef, Amount } from './accounts'
 import type { UserRef } from './users'
@@ -41,6 +48,12 @@ export type BudgetRow = {
   total_planned_amount: Amount
   /** Sum of the positions' actual totals. Computed, read-only. */
   total_practical_amount: Amount
+  /**
+   * Movements of the account whose category has no position in this budget,
+   * uncategorised ones included. Computed on read, never stored -- hence NOT
+   * sortable: the backend has no column to order by.
+   */
+  uncategorized_movement_count: number
   active: boolean
 }
 
@@ -56,6 +69,7 @@ export const BUDGET_LIST_FIELDS = [
   'user',
   'total_planned_amount',
   'total_practical_amount',
+  'uncategorized_movement_count',
   'active',
 ] as const satisfies readonly (keyof BudgetRow)[]
 
@@ -95,15 +109,35 @@ export function listBudgets(
   return fetchList<BudgetRow>('/accounting/budget/', query, BUDGET_LIST_FIELDS, signal)
 }
 
+export const BUDGET_RELATION_FIELDS = ['id', 'name'] as const satisfies readonly (keyof BudgetRef)[]
+
+/**
+ * The budget dropdown of ONE account: a `RelationFetch` bound to it. A factory,
+ * like searchApplicableCategories: the widget only passes a term and a signal.
+ * The free-text filter is `name` here, not `search`.
+ */
+export function searchAccountBudgets(accountId: string): RelationFetch {
+  return (name, signal) =>
+    fetchAllPages<BudgetRef>(
+      '/accounting/budget/',
+      BUDGET_RELATION_FIELDS,
+      { filters: { name, account: accountId } },
+      signal,
+    )
+}
+
+/**
+ * The labels of a few known budgets: `RelationResolve` shaped, for a filter
+ * that holds an id and nothing to label it with.
+ */
+export function budgetDisplayNames(ids: string[], signal?: AbortSignal): Promise<BudgetRef[]> {
+  return fetchDisplayNames<BudgetRef>('/accounting/budget/', ids, signal)
+}
+
 /** What GET /accounting/budget/{id}/ returns. */
 export type BudgetDetail = BudgetRow & {
   /** HTML, sanitised server-side. `null` when empty. */
   note: string | null
-  /**
-   * Movements of the account whose category has no position in this budget,
-   * uncategorised ones included. Computed on read, never stored.
-   */
-  uncategorized_movement_count: number
   create_date: string
   update_date: string
 }

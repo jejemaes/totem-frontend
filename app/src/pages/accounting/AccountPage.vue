@@ -59,6 +59,20 @@ function openMovements(accountId: string): void {
   })
 }
 
+/**
+ * The warning above the form: the same list, on the `wrongly_categorized`
+ * filter -- in the query string, so it shows in the filter bar and can be
+ * cleared there.
+ */
+function openUncategorized(accountId: string): void {
+  void router.push({
+    name: 'accounting-account-movements',
+    params: { accountId },
+    query: { wrongly_categorized: 'true' },
+    state: crumbState(crumbs()),
+  })
+}
+
 function backToList(): void {
   void router.push(listRoute.value)
 }
@@ -87,7 +101,13 @@ const ACTIONS: RecordAction<AccountDetail>[] = [
     </header>
 
     <RecordEditor :source="ACCOUNT_SOURCE" :actions="ACTIONS" @deleted="backToList">
-      <AccountFormView :id="id" @saved="onSaved" @cancel="backToList" @title="title = $event" />
+      <AccountFormView
+        :id="id"
+        @saved="onSaved"
+        @cancel="backToList"
+        @title="title = $event"
+        @uncategorized="openUncategorized"
+      />
     </RecordEditor>
   </section>
 </template>

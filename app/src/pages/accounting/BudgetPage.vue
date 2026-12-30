@@ -60,6 +60,22 @@ function openMovements(accountId: string, categoryId: string): void {
   })
 }
 
+/**
+ * The warning above the form: the account's movements this budget cannot file,
+ * through the movements list's `wrongly_categorized_budget` filter -- the one
+ * whose rule is the budget's count -- in the query string, so it shows in the
+ * filter bar and can be cleared there.
+ */
+function openUncategorized(accountId: string): void {
+  if (!id.value) return
+  void router.push({
+    name: 'accounting-account-movements',
+    params: { accountId },
+    query: { wrongly_categorized_budget: id.value },
+    state: crumbState(crumbs()),
+  })
+}
+
 function openChart(id: string): void {
   // The query is NOT carried, as from BudgetsPage: the list's `?name=` filter
   // would be read by the chart page as a filter on the positions' name. The
@@ -101,6 +117,7 @@ const ACTIONS: RecordAction<BudgetDetail>[] = [
         @cancel="backToList"
         @title="title = $event"
         @movements="openMovements"
+        @uncategorized="openUncategorized"
       />
     </RecordEditor>
   </section>
