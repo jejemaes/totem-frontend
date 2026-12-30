@@ -8,14 +8,12 @@
  * general ones in would make every account look like it owns them.
  */
 import Button from 'primevue/button'
-import Message from 'primevue/message'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { FilterFields } from '@/components/filters/filters'
-import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
@@ -45,9 +43,8 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-/** Computeds, not bare `can()` calls: see ContactListView. */
+/** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.accountcategory.update'))
-const canDelete = computed(() => can('totem.accountcategory.delete'))
 
 /**
  * The filters this screen offers. The key of each entry is the query parameter
@@ -90,29 +87,20 @@ function category(row: ListRow): AccountCategoryRow {
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-const deleteError = ref<string | null>(null)
-
-async function remove(row: AccountCategoryRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteAccountCategory(row.id)
-    // The 404 recovery in useResourceList covers the case where that row was
-    // the last one of the last page.
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This category could not be deleted.'
-  }
-}
+const ACTIONS: RecordAction<AccountCategoryRow>[] = [
+  deleteAction<AccountCategoryRow>({
+    permission: 'totem.accountcategory.delete',
+    header: 'Delete this category?',
+    message: (category) =>
+      `“${category.name}” will be removed. Its movements are kept, uncategorised.`,
+    remove: (category) => deleteAccountCategory(category.id),
+  }),
+]
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
-  <Message v-if="deleteError" severity="error" :closable="false" class="page__message">
-    {{ deleteError }}
-  </Message>
-
   <ListView
     ref="list"
     :fetch-page="listAccountCategories"
@@ -123,6 +111,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     :sync-url="syncUrl"
     storage-key="account-categories"
     :extra-fields="['name']"
+    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
     <template #header="{ loading, reload }">
@@ -167,13 +156,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
         severity="secondary"
         aria-label="Edit"
         @click="emit('open', row.id)"
-      />
-      <!-- SET_NULL on the movement side: worth saying, since nothing else warns. -->
-      <DeleteButton
-        v-if="canDelete"
-        label="Delete this category?"
-        :message="`“${row.name}” will be removed. Its movements are kept, uncategorised.`"
-        @confirm="remove(row)"
       />
     </template>
   </ListView>

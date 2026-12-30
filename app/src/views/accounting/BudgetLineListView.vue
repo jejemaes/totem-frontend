@@ -21,13 +21,11 @@
  */
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
-import Message from 'primevue/message'
 import { computed, ref, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import type { ListFilters, ListQuery, Page } from '@/api/list'
 import { can } from '@/auth/permissions'
-import DeleteButton from '@/components/list/DeleteButton.vue'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
@@ -63,7 +61,6 @@ const emit = defineEmits<{
 /** Computeds, not bare `can()` calls: see ContactListView. */
 const canCreate = computed(() => can('totem.budget.create'))
 const canUpdate = computed(() => can('totem.budget.update'))
-const canDelete = computed(() => can('totem.budget.delete'))
 
 /** The budget is in the PATH -- a wrapper, not a filter. */
 function fetchPage(
@@ -115,25 +112,21 @@ function onWritten(): void {
   emit('changed')
 }
 
-const deleteError = ref<string | null>(null)
-
-async function remove(row: BudgetLineRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteBudgetLine(props.budgetId, row.id)
-    void list.value?.reload()
-    emit('changed')
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This line could not be deleted.'
-  }
-}
+const ACTIONS: RecordAction<BudgetLineRow>[] = [
+  deleteAction<BudgetLineRow>({
+    permission: 'totem.budget.delete',
+    header: 'Delete this line?',
+    message: (line) => `“${line.name}” will be removed from the budget.`,
+    remove: async (line) => {
+      await deleteBudgetLine(props.budgetId, line.id)
+      emit('changed')
+    },
+  }),
+]
 </script>
 
 <template>
   <div class="lines">
-    <Message v-if="deleteError" severity="error" :closable="false">{{ deleteError }}</Message>
-
     <!-- NEVER sync-url: it lives inside a Dialog, over a page whose query
          string is not its own. -->
     <ListView
@@ -149,6 +142,7 @@ async function remove(row: BudgetLineRow): Promise<void> {
       storage-key="budget-lines"
       :extra-fields="['name']"
       empty-text="No line planned for this category yet."
+      :actions="ACTIONS"
     >
       <Field name="name" label="Line" sortable />
 
@@ -173,13 +167,6 @@ async function remove(row: BudgetLineRow): Promise<void> {
           severity="secondary"
           aria-label="Edit"
           @click="openForm(row.id)"
-        />
-        <DeleteButton
-          v-if="canDelete"
-          label="Delete this line?"
-          :message="`“${row.name}” will be removed from the budget.`"
-          size="small"
-          @confirm="remove(row)"
         />
       </template>
     </ListView>

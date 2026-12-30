@@ -12,15 +12,13 @@
  * action's "all" must carry it too, and a wrapper hides it from the list.
  */
 import Button from 'primevue/button'
-import Message from 'primevue/message'
 import Tag from 'primevue/tag'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import type { ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
@@ -58,9 +56,8 @@ const emit = defineEmits<{
   deleted: [id: string]
 }>()
 
-/** Computeds, not bare `can()` calls: see ContactListView. */
+/** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.accountmovement.update'))
-const canDelete = computed(() => can('totem.accountmovement.delete'))
 
 /** Shared with the chart: see accountMovementFilters.ts. */
 const FILTER_FIELDS = accountMovementFilterFields(props.accountId)
@@ -84,30 +81,28 @@ function movement(row: ListRow): AccountMovementRow {
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-const deleteError = ref<string | null>(null)
-
-async function remove(row: AccountMovementRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteAccountMovement(row.id)
-    emit('deleted', row.id)
-    // The 404 recovery in useResourceList covers the case where that row was
-    // the last one of the last page.
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This movement could not be deleted.'
-  }
-}
+/**
+ * Not on a movement booked by a document (`origin_type`): that one is the
+ * document's, and the backend refuses it -- correct the payment instead.
+ * `origin_type` is an extra field, so the cog cannot drop it.
+ */
+const ACTIONS: RecordAction<AccountMovementRow>[] = [
+  deleteAction<AccountMovementRow>({
+    permission: 'totem.accountmovement.delete',
+    condition: (movement) => !movement.origin_type,
+    header: 'Delete this movement?',
+    message: (movement) => `“${movement.name}” will be removed, and the account balance with it.`,
+    remove: async (movement) => {
+      await deleteAccountMovement(movement.id)
+      emit('deleted', movement.id)
+    },
+  }),
+]
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
-  <Message v-if="deleteError" severity="error" :closable="false" class="page__message">
-    {{ deleteError }}
-  </Message>
-
   <ListView
     ref="list"
     :fetch-page="listAccountMovements"
@@ -120,6 +115,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     :sync-url="syncUrl"
     storage-key="account-movements"
     :extra-fields="['name', 'origin_type']"
+    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
     <template #header="{ loading, reload }">
@@ -183,14 +179,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
         severity="secondary"
         aria-label="Edit"
         @click="emit('open', row.id)"
-      />
-      <!-- A movement booked from a document is refused on delete: no trash.
-           `origin_type` is an extra field, so the cog cannot drop it. -->
-      <DeleteButton
-        v-if="canDelete && !movement(row).origin_type"
-        label="Delete this movement?"
-        :message="`“${row.name}” will be removed, and the account balance with it.`"
-        @confirm="remove(row)"
       />
     </template>
   </ListView>
