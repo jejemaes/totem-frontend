@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /*
- * The payment table, with its filter bar -- and NOTHING that ties it to a
- * route. See ContactTagListView for the contract in full.
+ * The payment table -- and NOTHING that ties it to a route. The fetch, the
+ * sort and the filters are PAYMENT_SOURCE's (paymentSource.ts), the filter bar
+ * its container's. See ContactTagListView for the contract in full.
  *
  * The pencil emits `open`; the trash deletes, on a draft or a cancelled
  * payment only -- the states the backend lets go of. A done one booked a
@@ -17,33 +18,27 @@ import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
 import { deleteAction, type RecordAction } from '@/components/actions/actions'
-import type { FilterFields } from '@/components/filters/filters'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import { toNumberOrNull } from '@/components/form/fields/values'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
-import { contactDisplayNames, displayContact, searchContacts } from '@/resources/contacts'
+import { useRecordFilters } from '@/composables/useRecordFilters'
+import { displayContact } from '@/resources/contacts'
 import { formatMonetary } from '@/resources/currencies'
-import { displayExpense, expenseDisplayNames, searchExpenses } from '@/resources/expenses'
-import {
-  displayPaymentMethod,
-  paymentMethodDisplayNames,
-  searchPaymentMethods,
-} from '@/resources/paymentMethods'
+import { displayExpense } from '@/resources/expenses'
+import { displayPaymentMethod } from '@/resources/paymentMethods'
 import {
   deletePayment,
   isPaymentDeletable,
-  listPayments,
   PAYMENT_DIRECTION_CHOICES,
-  PAYMENT_SORTABLE,
   PAYMENT_STATE_CHOICES,
   PAYMENT_TARGET_TYPE_CHOICES,
   paymentStateSeverity,
   type PaymentFilters,
   type PaymentRow,
 } from '@/resources/payments'
+
+import { PAYMENT_SOURCE } from './paymentSource'
 
 const props = withDefaults(
   defineProps<{
@@ -64,98 +59,9 @@ const emit = defineEmits<{
 /** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.payment.update'))
 
-/**
- * The filters this screen offers, keyed by the query parameter the API takes.
- *
- * `allowNull` ONLY where the backend's MultiValue allows it (`contact`,
- * `target_type`): on the others, declared `allow_null=False`, a `null` item
- * would be a 422.
- */
-const FILTER_FIELDS: FilterFields = {
-  search: {
-    type: 'string',
-    label: 'Search',
-    help_text: 'Matches the reference.',
-  },
-  state: {
-    type: 'selection',
-    widget: 'many2many_tags',
-    label: 'State',
-    help_text: 'Keep the payments in these states.',
-    options: { choices: [...PAYMENT_STATE_CHOICES] },
-  },
-  // ONE value, unlike its neighbours: the backend's `direction` is not a
-  // MultiValue -- and both at once is no filter at all.
-  direction: {
-    type: 'selection',
-    label: 'Direction',
-    help_text: 'Keep the money received, or the money paid out.',
-    options: { choices: [...PAYMENT_DIRECTION_CHOICES] },
-  },
-  payment_method: {
-    type: 'many2one',
-    widget: 'many2many_tags',
-    label: 'Payment method',
-    help_text: 'Keep the payments made with these methods.',
-    options: {
-      fetch: searchPaymentMethods,
-      resolve: paymentMethodDisplayNames,
-      relationDisplay: displayPaymentMethod,
-      permission: 'totem.paymentmethod.read',
-    },
-  },
-  contact: {
-    type: 'many2one',
-    widget: 'many2many_tags',
-    label: 'Contact',
-    help_text: 'Keep the payments with these counterparties.',
-    allowNull: true,
-    nullLabel: 'No contact',
-    options: {
-      fetch: searchContacts,
-      resolve: contactDisplayNames,
-      relationDisplay: displayContact,
-      permission: 'totem.contact.read',
-    },
-  },
-  target_type: {
-    type: 'selection',
-    widget: 'many2many_tags',
-    label: 'Settles',
-    help_text: 'Keep the payments settling these kinds of document.',
-    allowNull: true,
-    nullLabel: 'No document',
-    options: { choices: [...PAYMENT_TARGET_TYPE_CHOICES] },
-  },
-  expense: {
-    type: 'many2one',
-    widget: 'many2many_tags',
-    label: 'Expense',
-    help_text: 'Keep the payments settling these expenses.',
-    options: {
-      fetch: searchExpenses,
-      resolve: expenseDisplayNames,
-      relationDisplay: displayExpense,
-      permission: 'totem.expense.read',
-    },
-  },
-  // Calendar days, both INCLUSIVE: the backend compares with gte / lte on a
-  // DateField, so "to 16/10" keeps the 16th.
-  date_from: {
-    type: 'date',
-    label: 'From',
-    help_text: 'Payments on or after this day.',
-  },
-  date_to: {
-    type: 'date',
-    label: 'To',
-    help_text: 'Payments on or before this day.',
-  },
-}
-
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<PaymentFilters>(
-  FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters, activeFilters } = useRecordFilters<PaymentFilters>(
+  PAYMENT_SOURCE.filterFields,
   { syncUrl: props.syncUrl },
 )
 
@@ -205,11 +111,8 @@ function signedAmount(row: PaymentRow): string {
 <template>
   <ListView
     ref="list"
-    :fetch-page="listPayments"
+    :source="PAYMENT_SOURCE"
     :filters="filters"
-    sort-field="date"
-    :sort-order="-1"
-    :sortable="PAYMENT_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     storage-key="payments"
@@ -217,19 +120,6 @@ function signedAmount(row: PaymentRow): string {
     :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Search a reference…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-money-bill" />

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /*
- * The movements of ONE account as a chart, with the list's filter bar -- and
- * nothing that ties it to a route. AccountMovementListView's twin: same
- * account prop, same filters (accountMovementFilters.ts), same query string.
+ * The movements of ONE account as a chart -- and nothing that ties it to a
+ * route. AccountMovementListView's twin: same account prop, same source
+ * (accountMovementSource.ts), same query string; the filter bar is the
+ * container's.
  *
  * The account is forced into every request exactly as the list forces it:
  * spread LAST, so nothing in the filter set can point the chart elsewhere. It
@@ -15,8 +16,7 @@
 import type { GroupPage, GroupQuery } from '@/api/groupBy'
 import ChartView from '@/components/chart/ChartView.vue'
 import Field from '@/components/chart/Field.vue'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import { useFilter } from '@/composables/useFilter'
+import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
   groupAccountMovements,
   type AccountMovementDimension,
@@ -25,7 +25,7 @@ import {
 } from '@/resources/accountMovements'
 import { displayContact } from '@/resources/contacts'
 
-import { accountMovementFilterFields } from './accountMovementFilters'
+import { accountMovementSource } from './accountMovementSource'
 
 const props = withDefaults(
   defineProps<{
@@ -42,12 +42,9 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-/** Shared with the list: see accountMovementFilters.ts. */
-const FILTER_FIELDS = accountMovementFilterFields(props.accountId)
-
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<AccountMovementFilters>(
-  FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
+// The container's set -- built from the list's source: same filters, same query string.
+const { filters, activeFilters } = useRecordFilters<AccountMovementFilters>(
+  accountMovementSource(props.accountId).filterFields,
   { syncUrl: props.syncUrl },
 )
 
@@ -78,19 +75,6 @@ function fetchGroups(
     storage-key="account-movements"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Search a name or a reference…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="chart-empty">
         <i class="pi pi-chart-bar" />

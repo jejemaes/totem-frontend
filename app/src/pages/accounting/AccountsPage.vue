@@ -3,6 +3,8 @@
  * /accounting/accounts: the page chrome around AccountListView, and the ONE
  * place that knows what opening a row -- or its movements -- means here: a
  * route push. The view itself has no router.
+ *
+ * The filter bar is RecordBrowser's, above the view, over ACCOUNT_SOURCE.
  */
 import Button from 'primevue/button'
 import { computed, ref } from 'vue'
@@ -10,7 +12,9 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { can } from '@/auth/permissions'
 import { crumbState } from '@/components/breadcrumbs'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import AccountListView from '@/views/accounting/AccountListView.vue'
+import { ACCOUNT_SOURCE } from '@/views/accounting/accountSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -57,11 +61,15 @@ function openMovements(accountId: string): void {
       </RouterLink>
     </header>
 
-    <AccountListView
+    <RecordBrowser
+      :source="ACCOUNT_SOURCE"
+      view-type="list"
       sync-url
-      @open="openRecord"
-      @movements="openMovements"
-      @loaded="total = $event"
-    />
+      search-placeholder="Search a code or a name…"
+    >
+      <template #list>
+        <AccountListView @open="openRecord" @movements="openMovements" @loaded="total = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>

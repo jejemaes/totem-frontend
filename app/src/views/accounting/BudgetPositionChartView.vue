@@ -9,19 +9,21 @@
  * there is nothing to force in.
  *
  * Read once: a caller showing another budget remounts this view (`:key`).
+ * The filters are BUDGET_POSITION_SOURCE's (budgetPositionSource.ts), the
+ * filter bar its container's.
  */
 import type { GroupPage, GroupQuery } from '@/api/groupBy'
 import ChartView from '@/components/chart/ChartView.vue'
 import Field from '@/components/chart/Field.vue'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import type { FilterFields } from '@/components/filters/filters'
-import { useFilter } from '@/composables/useFilter'
+import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
   groupBudgetPositions,
   type BudgetPositionDimension,
   type BudgetPositionFilters,
   type BudgetPositionMeasure,
 } from '@/resources/budgetPositions'
+
+import { BUDGET_POSITION_SOURCE } from './budgetPositionSource'
 
 const props = withDefaults(
   defineProps<{
@@ -38,21 +40,11 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-/** The key the toolbar box writes: this endpoint's own free-text filter. */
-const SEARCH_KEY = 'name'
 
-const FILTER_FIELDS: FilterFields = {
-  name: {
-    type: 'string',
-    label: 'Search',
-    help_text: 'Matches the category name.',
-  },
-}
-
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<BudgetPositionFilters>(
-  FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
-  { syncUrl: props.syncUrl, searchKey: SEARCH_KEY },
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters } = useRecordFilters<BudgetPositionFilters>(
+  BUDGET_POSITION_SOURCE.filterFields,
+  { syncUrl: props.syncUrl, searchKey: BUDGET_POSITION_SOURCE.searchKey },
 )
 
 /** Typed against the resource, so a renamed backend name is a compile error here. */
@@ -78,20 +70,6 @@ function fetchGroups(
     storage-key="budget-positions"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :search-key="SEARCH_KEY"
-        :loading="loading"
-        search-placeholder="Search a category…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="chart-empty">
         <i class="pi pi-chart-bar" />

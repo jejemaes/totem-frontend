@@ -3,13 +3,17 @@
  * /accounting/payments: the page chrome around PaymentListView, and the ONE
  * place that knows what opening a row means here: a route push. The view
  * itself has no router.
+ *
+ * The filter bar is RecordBrowser's, above the view, over PAYMENT_SOURCE.
  */
 import Button from 'primevue/button'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { can } from '@/auth/permissions'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import PaymentListView from '@/views/accounting/PaymentListView.vue'
+import { PAYMENT_SOURCE } from '@/views/accounting/paymentSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,6 +46,15 @@ function openRecord(id: string): void {
       </RouterLink>
     </header>
 
-    <PaymentListView sync-url @open="openRecord" @loaded="total = $event" />
+    <RecordBrowser
+      :source="PAYMENT_SOURCE"
+      view-type="list"
+      sync-url
+      search-placeholder="Search a reference…"
+    >
+      <template #list>
+        <PaymentListView @open="openRecord" @loaded="total = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>

@@ -3,30 +3,24 @@
  * The movements of ONE account, with their filter bar -- and nothing that ties
  * them to a route. See ContactTagListView for the contract in full.
  *
- * The account is a PROP, not a filter: the list's DOMAIN, sent with every
- * request over the filter set and deliberately absent from FILTER_FIELDS. On
- * the routed page it lives in the path, so it has no business in the query
- * string, and the filter dialog must not let the user clear it -- that would
- * turn "this account's movements" into everyone's. A domain rather than a
- * fetchPage wrapper forcing it in, as this view first did: a selection
- * action's "all" must carry it too, and a wrapper hides it from the list.
+ * The account is a PROP, and the DOMAIN of the view's source
+ * (accountMovementSource.ts): sent with every request over the filter set,
+ * and never offered as a filter -- the user must not clear it, which would
+ * turn "this account's movements" into everyone's. The filter bar is the
+ * container's, built from the same source.
  */
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
-import type { ListFilters } from '@/api/list'
 import { can } from '@/auth/permissions'
 import { deleteAction, type RecordAction } from '@/components/actions/actions'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
+import { useRecordFilters } from '@/composables/useRecordFilters'
 import {
-  ACCOUNT_MOVEMENT_SORTABLE,
   deleteAccountMovement,
-  listAccountMovements,
   movementOriginLabel,
   type AccountMovementFilters,
   type AccountMovementRow,
@@ -34,7 +28,7 @@ import {
 import { amountDirection, formatAmount } from '@/resources/accounts'
 import { displayContact } from '@/resources/contacts'
 
-import { accountMovementFilterFields } from './accountMovementFilters'
+import { accountMovementSource } from './accountMovementSource'
 
 const props = withDefaults(
   defineProps<{
@@ -59,20 +53,13 @@ const emit = defineEmits<{
 /** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.accountmovement.update'))
 
-/** Shared with the chart: see accountMovementFilters.ts. */
-const FILTER_FIELDS = accountMovementFilterFields(props.accountId)
+/** Shared with the chart, read once: a caller showing another account remounts this view. */
+const SOURCE = accountMovementSource(props.accountId)
 
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<AccountMovementFilters>(
-  FILTER_FIELDS,
-  // EXPLICIT: useFilter reads the URL by default.
-  { syncUrl: props.syncUrl },
-)
-
-/**
- * The account, merged LAST by the list, so nothing in the filter set -- not
- * even a hand-edited URL -- can point it at another account.
- */
-const domain = computed<ListFilters>(() => ({ account: props.accountId }))
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters, activeFilters } = useRecordFilters<AccountMovementFilters>(SOURCE.filterFields, {
+  syncUrl: props.syncUrl,
+})
 
 /** A <Field> slot is handed a generic row: the helpers below want a movement. */
 function movement(row: ListRow): AccountMovementRow {
@@ -105,12 +92,8 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 <template>
   <ListView
     ref="list"
-    :fetch-page="listAccountMovements"
+    :source="SOURCE"
     :filters="filters"
-    :domain="domain"
-    sort-field="date"
-    :sort-order="-1"
-    :sortable="ACCOUNT_MOVEMENT_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     storage-key="account-movements"
@@ -118,19 +101,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Search a name or a reference…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-list" />

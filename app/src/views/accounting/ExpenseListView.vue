@@ -19,7 +19,6 @@ import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
@@ -55,8 +54,8 @@ const emit = defineEmits<{
 /** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.expense.update'))
 
-// The container's set under one -- whose bar replaces this view's `#header`.
-const { filters, setFilters, updateFilters, activeFilters } = useRecordFilters<ExpenseFilters>(
+// The container's set: its bar writes it, this view reads it (its empty block).
+const { filters, activeFilters } = useRecordFilters<ExpenseFilters>(
   EXPENSE_SOURCE.filterFields,
   // EXPLICIT: useFilter reads the URL by default.
   { syncUrl: props.syncUrl },
@@ -81,19 +80,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     selectable
     @loaded="emit('loaded', $event)"
   >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="EXPENSE_SOURCE.filterFields"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        search-placeholder="Search a number, a name or a reference…"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
-    </template>
-
     <template #empty>
       <div class="table-empty">
         <i class="pi pi-receipt" />

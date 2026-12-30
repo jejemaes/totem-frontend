@@ -2,6 +2,8 @@
 /*
  * /accounting/budgets: the page chrome around BudgetListView, and the ONE place
  * that knows what opening a row -- or its chart -- means here: a route push.
+ *
+ * The filter bar is RecordBrowser's, above the view, over BUDGET_SOURCE.
  */
 import Button from 'primevue/button'
 import { computed, ref } from 'vue'
@@ -9,7 +11,9 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { can } from '@/auth/permissions'
 import { crumbState } from '@/components/breadcrumbs'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import BudgetListView from '@/views/accounting/BudgetListView.vue'
+import { BUDGET_SOURCE } from '@/views/accounting/budgetSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -53,6 +57,15 @@ function openChart(id: string): void {
       </RouterLink>
     </header>
 
-    <BudgetListView sync-url @open="openRecord" @chart="openChart" @loaded="total = $event" />
+    <RecordBrowser
+      :source="BUDGET_SOURCE"
+      view-type="list"
+      sync-url
+      search-placeholder="Search a budget name…"
+    >
+      <template #list>
+        <BudgetListView @open="openRecord" @chart="openChart" @loaded="total = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>
