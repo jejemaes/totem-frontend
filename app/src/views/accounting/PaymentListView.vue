@@ -75,6 +75,17 @@ function stateLabel(state: unknown): string {
   return PAYMENT_STATE_CHOICES.find((choice) => choice.value === state)?.label ?? String(state)
 }
 
+/*
+ * Declared once, outside the template: an object literal naming a binding is
+ * rebuilt on every render, and each new one is new props for its <Field> --
+ * which re-registers, and re-renders the list (see AccountMovementListView).
+ */
+const CONTACT = { relationDisplay: displayContact }
+const PAYMENT_METHOD = { relationDisplay: displayPaymentMethod }
+const PAYMENT_DIRECTION_OPTIONS = { choices: [...PAYMENT_DIRECTION_CHOICES] }
+const PAYMENT_TARGET_TYPE_OPTIONS = { choices: [...PAYMENT_TARGET_TYPE_CHOICES] }
+const EXPENSE = { relationDisplay: displayExpense }
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 /** The label a confirmation quotes: the reference, else the date. */
@@ -139,7 +150,7 @@ function signedAmount(row: PaymentRow): string {
       widget="many2one"
       label="Contact"
       :width="18"
-      :options="{ relationDisplay: displayContact }"
+      :options="CONTACT"
     />
 
     <Field
@@ -147,7 +158,7 @@ function signedAmount(row: PaymentRow): string {
       widget="many2one"
       label="Method"
       :width="14"
-      :options="{ relationDisplay: displayPaymentMethod }"
+      :options="PAYMENT_METHOD"
     />
 
     <Field
@@ -156,7 +167,7 @@ function signedAmount(row: PaymentRow): string {
       label="Direction"
       :width="10"
       :default-display="false"
-      :options="{ choices: [...PAYMENT_DIRECTION_CHOICES] }"
+      :options="PAYMENT_DIRECTION_OPTIONS"
     />
 
     <!-- The direction and the currency are read with the amount, whatever
@@ -190,7 +201,7 @@ function signedAmount(row: PaymentRow): string {
       label="Settles"
       :width="10"
       :default-display="false"
-      :options="{ choices: [...PAYMENT_TARGET_TYPE_CHOICES] }"
+      :options="PAYMENT_TARGET_TYPE_OPTIONS"
     />
 
     <!-- Labelled like the expense filter's chips: number and name. -->
@@ -199,7 +210,7 @@ function signedAmount(row: PaymentRow): string {
       widget="many2one"
       label="Expense"
       :width="18"
-      :options="{ relationDisplay: displayExpense }"
+      :options="EXPENSE"
     />
 
     <Field

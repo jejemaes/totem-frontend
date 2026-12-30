@@ -75,6 +75,17 @@ function payment(row: ListRow): ExpensePaymentDetail {
   return row as ExpensePaymentDetail
 }
 
+/*
+ * Declared once, outside the template: an object literal naming a binding is
+ * rebuilt on every render, and each new one is new props for its <Field> --
+ * which re-registers, and re-renders the list. Bounded in a normal render; a
+ * loop ("Maximum recursive updates") under a hot reload of ListView, which
+ * forces every child to update.
+ */
+const METHOD = { relationDisplay: displayPaymentMethod }
+/** Each amount in its own row's currency. */
+const MONETARY = { currencyField: 'currency_code' }
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 /*
@@ -147,7 +158,7 @@ async function cancelPayment(row: ExpensePaymentDetail): Promise<void> {
         name="payment_method"
         widget="many2one"
         label="Method"
-        :options="{ relationDisplay: displayPaymentMethod }"
+        :options="METHOD"
       />
 
       <Field name="reference" label="Reference" />
@@ -157,7 +168,7 @@ async function cancelPayment(row: ExpensePaymentDetail): Promise<void> {
         widget="monetary"
         label="Amount"
         :width="16"
-        :options="{ currencyField: 'currency_code' }"
+        :options="MONETARY"
       />
 
       <template #actions="{ row }">

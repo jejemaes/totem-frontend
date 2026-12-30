@@ -670,7 +670,9 @@ teach `<Form>` about layout.
   naming a binding (`:options="{ relationDisplay: displayAccount }"`, which the compiler cannot
   hoist) got new props each time -- new declarations, new render, new props: the budgets list
   rendered 200 times on mount. Forwarded as a stable slot, it re-runs only when what the fields
-  themselves read changes.
+  themselves read changes. Declare such an object ONCE in the script all the same
+  (`const CONTACT = { relationDisplay: displayContact }`): a hot reload of ListView forces every
+  child to update, and an inline one then loops ("Maximum recursive updates").
 - **The first request leaves in `onMounted`** (`useResourceList({ immediate: false })`): the
   `<Field>`s register during `ListView`'s first render, after its setup, and the request must
   already carry their `?fields=`.

@@ -58,6 +58,14 @@ function document(row: ListRow): DocumentRow {
   return row as DocumentRow
 }
 
+/*
+ * Declared once, outside the template: an object literal naming a binding is
+ * rebuilt on every render, and each new one is new props for its <Field> --
+ * which re-registers, and re-renders the list (see AccountMovementListView).
+ */
+const USER = { relationDisplay: displayUser }
+const CONTACT = { relationDisplay: displayContact }
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
@@ -109,14 +117,14 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
         name="user"
         widget="many2one"
         label="User"
-        :options="{ relationDisplay: displayUser }"
+        :options="USER"
       />
 
       <Field
         name="contact"
         widget="many2one"
         label="Contact"
-        :options="{ relationDisplay: displayContact }"
+        :options="CONTACT"
       />
 
       <!-- A relation: the backend cannot order on it. -->
