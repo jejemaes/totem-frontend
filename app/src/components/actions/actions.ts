@@ -90,6 +90,13 @@ export interface RecordAction<R = Record<string, unknown>> extends ActionBase {
    */
   multi?: boolean
   /**
+   * The record no longer exists once the run succeeds -- a delete. A list or a
+   * card grid reloads its page, as for `reload`; a RecordEditor LEAVES the
+   * record (`deleted`), where a reload would ask for a record that is gone.
+   * Hence one `deleteAction` for a row, a card and a form.
+   */
+  removes?: boolean
+  /**
    * Does the work. A record it resolves to is the stored record after it: a
    * form re-seeds from it without a request, a card grid reloads its page.
    */
@@ -233,10 +240,10 @@ export function visibleButtons<R>(
  * The refusal ("this account still holds movements") now lands in the list's
  * or the card grid's banner, as-is: the backend names the reason better.
  *
- * NOT for a form: <FormView> has its own Delete, which leaves the record
- * once it is gone -- a reload there would ask for a record that no longer
- * exists. One record at a time (`multi` off): a bulk delete is a selection
- * action, sent as a filter to a route made for it.
+ * A form's too, under a RecordEditor: `removes` makes the editor leave the
+ * record once it is gone, where a list reloads its page. One record at a time
+ * (`multi` off): a bulk delete is a selection action, sent as a filter to a
+ * route made for it.
  */
 export function deleteAction<R>(options: {
   /** The request. Its refusal is the banner's. */
@@ -261,10 +268,45 @@ export function deleteAction<R>(options: {
       accept: 'Delete',
       danger: true,
     }),
-    // The row is gone: the page is fetched again, its count with it.
-    reload: true,
+    // Gone: a list fetches its page again, its count with it; an editor leaves.
+    removes: true,
     async run([record]: R[]): Promise<void> {
       await options.remove(record)
+    },
+  }
+}
+
+/**
+ * A bulk action on ONE record -- what a form offers of a list's selection
+ * actions, declared once in the source (`forRecord(CONFIRM, …)` in its
+ * `formActions`):
+ *
+ * - handed `{ id: [record.id] }`, the filter the backend's bulk route takes for
+ *   one record, the same shape a selection of one sends;
+ * - given the `condition` a selection action cannot have -- its records were
+ *   never all loaded, this one is: "Confirm" only on a draft;
+ * - and answering the record READ AGAIN (`reread`): a bulk route answers 204,
+ *   and the form re-seeds from what the backend stored, with no skeleton.
+ *
+ * Its label, icon, severity, permission and confirmation are the bulk
+ * action's: one declaration, two places, no copy to drift.
+ */
+export function forRecord<R extends { id: string }, F extends ListFilters>(
+  action: SelectionAction<F>,
+  options: { condition?: (record: R) => boolean; reread: (id: string) => Promise<R> },
+): RecordAction<R> {
+  return {
+    key: action.key,
+    label: action.label,
+    icon: action.icon,
+    severity: action.severity,
+    permission: action.permission,
+    confirm: action.confirm,
+    condition: options.condition,
+    async run([record]: R[]): Promise<R> {
+      // Cast: `F` may not declare `id`, but every list route of the backend does.
+      await action.run({ id: [record.id] } as unknown as F)
+      return options.reread(record.id)
     },
   }
 }

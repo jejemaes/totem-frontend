@@ -59,6 +59,14 @@ export interface RecordSource<R extends ListRow, F extends ListFilters> {
   recordActions?: readonly ActionEntry<R>[]
   /** The cog of the container's selection bar, over a `selectable` view. */
   selectionActions?: readonly SelectionEntry<F>[]
+  /**
+   * The buttons beside ONE record's form, drawn by a RecordEditor. A list of
+   * its own, free to differ from `recordActions`: the same constants listed
+   * again where they belong (`DELETE` in both), a bulk action adapted with
+   * `forRecord`. Typed on `object`: the form holds the DETAIL, not the row,
+   * and an `interface` detail has no index signature.
+   */
+  formActions?: readonly ActionEntry<object>[]
 }
 
 /** Only an identity, so `R` and `F` are inferred once, where it is declared. */

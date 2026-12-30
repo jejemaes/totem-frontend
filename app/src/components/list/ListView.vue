@@ -545,7 +545,9 @@ async function runRowAction(action: RecordAction<R>, row: R): Promise<void> {
   runningRow.value = String(row.id)
   try {
     const outcome = await runner.execute(action, [row])
-    if (outcome.status === 'done' && (action.reload || outcome.result)) void list.reload()
+    if (outcome.status === 'done' && (action.reload || action.removes || outcome.result)) {
+      void list.reload()
+    }
   } finally {
     runningRow.value = null
   }

@@ -6,7 +6,9 @@ import Skeleton from 'primevue/skeleton'
 import { useConfirm } from 'primevue/useconfirm'
 import {
   computed,
+  inject,
   onMounted,
+  onScopeDispose,
   shallowRef,
   useTemplateRef,
   watch,
@@ -16,6 +18,7 @@ import {
 import { can } from '@/auth/permissions'
 import { visibleButtons, type ActionEntry, type RecordAction } from '@/components/actions/actions'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
+import { RECORD_EDITOR } from '@/components/records/editorContext'
 import { useActionRunner } from '@/composables/useActionRunner'
 import { useLeaveConfirmation } from '@/composables/useLeaveConfirmation'
 import type { ResourceForm } from '@/composables/useResourceForm'
@@ -51,6 +54,12 @@ import RecordPager from './RecordPager.vue'
  * are disabled while the form is dirty -- an action acts on what is stored,
  * and the reload after it would throw the edit away -- and absent on a
  * create form, which has no record to act on.
+ *
+ * Under a RecordEditor (containers/), the editor draws all of that instead --
+ * the actions, Delete as one of them, the record pager, the breadcrumbs, the
+ * leave confirmation -- and this lends it the form's state (RECORD_EDITOR,
+ * records/editorContext.ts). Mounted alone, in a Dialog, it keeps its own
+ * Delete button.
  */
 const props = withDefaults(
   defineProps<{
@@ -160,6 +169,8 @@ const saveLabel = computed(() => (isNew.value ? props.createLabel : 'Save'))
     store on every render. */
 const canDelete = computed(
   () =>
+    // Under a RecordEditor, Delete is one of its actions.
+    !editor &&
     !isNew.value &&
     props.form.canRemove &&
     props.deletePermission !== undefined &&
@@ -185,7 +196,30 @@ const dirty = computed(() => (formRef.value?.dirty ?? false) || externalDirty.va
  * record left to keep editing). Both flags are set before the navigation
  * starts.
  */
-if (props.mode === 'page') {
+/** The RecordEditor around this form, if any: then the page chrome is its own. */
+const editor = inject(RECORD_EDITOR, null)
+
+if (editor) {
+  let detach: (() => void) | null = null
+  onMounted(() => {
+    detach = editor.attach({
+      record,
+      isNew,
+      dirty,
+      saving,
+      saved,
+      title: computed(() => props.title),
+      replace: (next) => props.form.replace(next),
+      reload: () => props.form.reload(),
+      setFieldErrors: (errors) => {
+        fieldErrors.value = errors
+      },
+    })
+  })
+  onScopeDispose(() => detach?.())
+}
+
+if (props.mode === 'page' && !editor) {
   useLeaveConfirmation(
     () => dirty.value && !deleted.value && !(isNew.value && saved.value === 'create'),
   )
@@ -204,7 +238,9 @@ if (props.mode === 'page') {
  */
 const pageHeader = shallowRef<HTMLElement | null>(null)
 onMounted(() => {
-  if (props.mode === 'page') pageHeader.value = document.querySelector('.page .page__header')
+  if (props.mode === 'page' && !editor) {
+    pageHeader.value = document.querySelector('.page .page__header')
+  }
 })
 
 watch(() => props.title, (value) => emit('title', value), { immediate: true })
@@ -217,7 +253,7 @@ const actionError = runner.error
 
 /** In a computed, like `canDelete`: `can()` instantiates the store. */
 const buttons = computed(() =>
-  record.value ? visibleButtons(props.actions, [record.value], can) : [],
+  record.value && !editor ? visibleButtons(props.actions, [record.value], can) : [],
 )
 
 const actionsDisabled = computed(
@@ -342,7 +378,11 @@ function askDelete(): void {
 
   <slot name="messages" />
 
-  <div v-if="!loadError" class="form-view__body" :class="`form-view__body--${mode}`">
+  <div
+    v-if="!loadError"
+    class="form-view__body"
+    :class="`form-view__body--${editor ? 'hosted' : mode}`"
+  >
     <component :is="mode === 'page' ? Card : BareFrame">
       <template #content>
         <div v-if="loading" class="form-view__skeleton">
