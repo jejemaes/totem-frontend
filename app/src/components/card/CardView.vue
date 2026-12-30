@@ -237,7 +237,7 @@ const browser = inject(RECORD_BROWSER, null) as RecordBrowserContext<F> | null
 
 /** Its word over the props, read once: a grid is not moved between containers. */
 const binding = bindRecordView(
-  { filters: props.filters, syncUrl: props.syncUrl, mode: props.mode },
+  { filters: props.filters, domain: props.domain, syncUrl: props.syncUrl, mode: props.mode },
   browser,
 )
 
@@ -260,7 +260,7 @@ const settings = resolveSource(props.source, {
 const list = useResourceList<R, F>({
   fetchPage: settings.fetchPage,
   filters: binding.filters,
-  domain: () => props.domain ?? {},
+  domain: () => binding.domain ?? {},
   pageSize: props.pageSize,
   sortField: settings.sortField,
   sortOrder: settings.sortOrder,
@@ -430,7 +430,7 @@ watch(
  * no longer exist (a delete) or match what the user picked them for.
  */
 async function runSelectionAction(action: SelectionAction<F>): Promise<void> {
-  const filter = selectionFilter(selectionState.value, list.requestFilters(), props.domain)
+  const filter = selectionFilter(selectionState.value, list.requestFilters(), binding.domain)
   const outcome = await runner.execute(action, filter)
   if (outcome.status !== 'done') return
   clearSelection()

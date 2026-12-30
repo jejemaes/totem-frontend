@@ -298,7 +298,7 @@ const browser = inject(RECORD_BROWSER, null) as RecordBrowserContext<F> | null
 
 /** Its word over the props, read once: a list is not moved between containers. */
 const binding = bindRecordView(
-  { filters: props.filters, syncUrl: props.syncUrl, mode: props.mode },
+  { filters: props.filters, domain: props.domain, syncUrl: props.syncUrl, mode: props.mode },
   browser,
 )
 
@@ -319,7 +319,7 @@ const orderable = computed(() => Boolean(props.resequence) && binding.mode === '
 const list = useResourceList<R, F>({
   fetchPage: settings.fetchPage,
   filters: binding.filters,
-  domain: () => props.domain ?? {},
+  domain: () => binding.domain ?? {},
   // EVERY row when orderable: the new order has to be sent whole -- unless the
   // route takes the page's offset.
   pageSize: props.resequence && !props.resequencePaged ? MAX_PAGE_SIZE : props.pageSize,
@@ -546,7 +546,7 @@ const running = runner.running
  * no longer exist (a delete) or match what the user picked them for.
  */
 async function runSelectionAction(action: SelectionAction<F>): Promise<void> {
-  const filter = selectionFilter(selectionState.value, list.requestFilters(), props.domain)
+  const filter = selectionFilter(selectionState.value, list.requestFilters(), binding.domain)
   const outcome = await runner.execute(action, filter)
   if (outcome.status !== 'done') return
   clearSelection()

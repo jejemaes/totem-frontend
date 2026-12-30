@@ -53,6 +53,7 @@ app/                  # the Vue project -- package.json lives HERE, not at the r
     plugins/      primevue.ts
     resources/    one module per backend endpoint
     router/       index.ts (all routes + the single guard), constants.ts
+    containers/   RecordBrowser.vue (filter bar + selection bar above one view), recordBrowser.ts
     pages/        routed screens: chrome + navigation; contacts/, settings/, website/
     views/        reusable list/form views, router-free; same feature folders
 ```
@@ -152,8 +153,8 @@ app.mount('#app')
 ### The layering rule
 
 ```
-api/  ──▶  resources/  ──▶  views/  ──▶  pages/  ──▶  router/
-(wire)     (per model)      (content)    (route)
+api/  ──▶  resources/  ──▶  views/  ──▶  containers/  ──▶  pages/  ──▶  router/
+(wire)     (per model)      (content)    (bars + views)    (route)
                               ▲
                          composables/ (display state)
 ```
@@ -171,8 +172,14 @@ api/  ──▶  resources/  ──▶  views/  ──▶  pages/  ──▶  ro
   one or more views, and the translation of their events into navigation — carrying
   `route.query` so Back lands on the same page/sort/filters, and the create redirect to the
   new record's edit route. A page holds no `DataTable` and no `<Field>`.
-- Several views of one model on one page (a list or cards toggle) mount one at a time with
-  `v-if`: only the mounted one has `sync-url`, so the query string still has a single writer.
+- `containers/` assemble: the filter bar and the selection bar above ONE view, mounted from a
+  slot the page fills. `RecordBrowser` is generic -- it imports no view and knows no resource
+  (a `source` and slots); a container with behaviour of its own (a folder panel) may be
+  specific. NOT the abandoned `modules/` design of 2026-09: a container is a layer between
+  views and pages, never a per-feature folder holding all of a feature's code. `views/` never
+  import `containers/`.
+- Several views of one model on one page (a list or cards toggle) mount one at a time, one
+  slot of a `<RecordBrowser :view-type>`: only the mounted one writes the query string.
 
 **The load-bearing invariant: a composable never imports a `resources/` module.** It receives
 `fetchPage`, or `fetchOne` / `create` / `update`, as callbacks. That is what makes
@@ -302,7 +309,18 @@ never from a chart) and lends its `reload` through `attach`, in `onMounted`, det
 scope: on a switch the next view mounts before the old one is gone. It then draws NEITHER bar:
 `#header` is ignored and the selection bar is the container's. It still clears the selection
 when its request filters change. provide/inject rather than slot props: the page writes the
-slot's content, and a parent gets no ref on it.
+slot's content, and a parent gets no ref on it. A view reads its filters through
+`useRecordFilters(fields, { syncUrl })` -- the container's set under one, its own `useFilter`
+otherwise -- so its `#empty` quotes the search the container's bar holds.
+
+**`<RecordBrowser :source :view-type sync-url search-placeholder>`** (`containers/`) is that
+container: one `useFilter` over `source.filterFields`, the bar above `<slot :name="viewType">`,
+the selection bar and the `source.selectionActions` in its place while anything is checked,
+the refused action in its banner, and `defineExpose({ reload })` for the page (after an
+upload). A switch of `view-type` empties the selection; `useViewType` drops the page. The page
+still listens on the view it puts in each slot (`@open`, `@loaded`): it writes that content.
+`ExpensesPage` (one slot) and `UsersPage` (list and cards) are the models. A view mounted
+without a container still draws its own bars -- the fallback goes once every list has moved.
 
 ### The filter bar
 
@@ -888,6 +906,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | `SelectionBar.vue`             | `actions/selectionBar.ts` |
 | `:source` on ListView / CardView | `records/recordSource.ts` |
 | `RECORD_BROWSER` in ListView / CardView / ChartView | `records/context.ts` |
+| `RecordBrowser.vue`            | `containers/recordBrowser.ts` |
 | every card field               | `card/fields/cardFields.ts` (+ `list/fields/cells.ts`) |
 
 Follow that split for anything new: if a bug would stay invisible until a user hits it, its logic

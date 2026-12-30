@@ -15,6 +15,7 @@ function browser(
       updateFilters: () => undefined,
       activeFilters: computed(() => []),
     },
+    domain: { account: 'BANK' },
     syncUrl: true,
     mode: 'display',
     selection: ref([]),
@@ -26,21 +27,28 @@ function browser(
   }
 }
 
-const own = { filters: { search: 'tax' }, syncUrl: false, mode: 'display' as const }
+const own = {
+  filters: { search: 'tax' },
+  domain: { account: 'CASH' },
+  syncUrl: false,
+  mode: 'display' as const,
+}
 
 describe('bindRecordView', () => {
   it('runs on its own props with no container, bars included', () => {
     expect(bindRecordView(own, null)).toEqual({
       filters: { search: 'tax' },
+      domain: { account: 'CASH' },
       syncUrl: false,
       mode: 'display',
       ownsBars: true,
     })
   })
 
-  it("takes the container's filters, URL and mode, and leaves it the bars", () => {
+  it("takes the container's filters, domain, URL and mode, and leaves it the bars", () => {
     expect(bindRecordView(own, browser())).toEqual({
       filters: { search: 'rent' },
+      domain: { account: 'BANK' },
       syncUrl: true,
       mode: 'display',
       ownsBars: false,

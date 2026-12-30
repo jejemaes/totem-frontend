@@ -22,7 +22,7 @@ import { can } from '@/auth/permissions'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
+import { useRecordFilters } from '@/composables/useRecordFilters'
 import { displayAccount } from '@/resources/accounts'
 import { displayContact } from '@/resources/contacts'
 import {
@@ -55,7 +55,8 @@ const emit = defineEmits<{
 /** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.expense.update'))
 
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<ExpenseFilters>(
+// The container's set under one -- whose bar replaces this view's `#header`.
+const { filters, setFilters, updateFilters, activeFilters } = useRecordFilters<ExpenseFilters>(
   EXPENSE_SOURCE.filterFields,
   // EXPLICIT: useFilter reads the URL by default.
   { syncUrl: props.syncUrl },
