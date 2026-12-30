@@ -12,16 +12,14 @@
  * key in `?fields=`.
  */
 import Button from 'primevue/button'
-import Message from 'primevue/message'
 import Tag from 'primevue/tag'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import type { FilterFields } from '@/components/filters/filters'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import { toNumberOrNull } from '@/components/form/fields/values'
-import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
@@ -63,9 +61,8 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-/** Computeds, not bare `can()` calls: see ContactListView. */
+/** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.payment.update'))
-const canDelete = computed(() => can('totem.payment.delete'))
 
 /**
  * The filters this screen offers, keyed by the query parameter the API takes.
@@ -174,27 +171,24 @@ function stateLabel(state: unknown): string {
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-const deleteError = ref<string | null>(null)
-
 /** The label a confirmation quotes: the reference, else the date. */
 function paymentLabel(row: PaymentRow): string {
   return row.reference ? `Payment ${row.reference}` : `The payment of ${row.date}`
 }
 
 /**
- * Offered on a deletable state only; a refusal raced in by another tab is
- * shown as the backend words it.
+ * Offered on a deletable state only; a refusal raced in by another tab lands
+ * in ListView's banner, as the backend words it.
  */
-async function remove(row: PaymentRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deletePayment(row.id)
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This payment could not be deleted.'
-  }
-}
+const ACTIONS: RecordAction<PaymentRow>[] = [
+  deleteAction<PaymentRow>({
+    permission: 'totem.payment.delete',
+    condition: (payment) => isPaymentDeletable(payment.state),
+    header: 'Delete this payment?',
+    message: (payment) => `“${paymentLabel(payment)}” will be deleted.`,
+    remove: (payment) => deletePayment(payment.id),
+  }),
+]
 
 /**
  * The amount, signed by `direction` for display only: the backend stores it
@@ -209,10 +203,6 @@ function signedAmount(row: PaymentRow): string {
 </script>
 
 <template>
-  <Message v-if="deleteError" severity="error" :closable="false" class="page__message">
-    {{ deleteError }}
-  </Message>
-
   <ListView
     ref="list"
     :fetch-page="listPayments"
@@ -224,6 +214,7 @@ function signedAmount(row: PaymentRow): string {
     :sync-url="syncUrl"
     storage-key="payments"
     :extra-fields="['state', 'reference', 'date']"
+    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
     <template #header="{ loading, reload }">
@@ -364,12 +355,6 @@ function signedAmount(row: PaymentRow): string {
         severity="secondary"
         aria-label="Edit"
         @click="emit('open', row.id)"
-      />
-      <DeleteButton
-        v-if="canDelete && isPaymentDeletable(row.state)"
-        label="Delete this payment?"
-        :message="`“${paymentLabel(payment(row))}” will be deleted.`"
-        @confirm="remove(payment(row))"
       />
     </template>
   </ListView>

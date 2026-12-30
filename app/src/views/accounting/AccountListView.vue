@@ -9,15 +9,13 @@
  * this table can offer one without the other.
  */
 import Button from 'primevue/button'
-import Message from 'primevue/message'
 import Tag from 'primevue/tag'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { FilterFields } from '@/components/filters/filters'
-import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
@@ -52,7 +50,6 @@ const emit = defineEmits<{
 
 /** Computeds, not bare `can()` calls: see ContactListView. */
 const canUpdate = computed(() => can('totem.account.update'))
-const canDelete = computed(() => can('totem.account.delete'))
 const canReadMovements = computed(() => can('totem.accountmovement.read'))
 
 /**
@@ -85,34 +82,25 @@ function account(row: ListRow): AccountRow {
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-const deleteError = ref<string | null>(null)
-
 /**
  * An account holding movements cannot be removed: that FK is
- * `on_delete=PROTECT`. The refusal is shown as-is -- the backend names the
- * reason better than a generic message would.
+ * `on_delete=PROTECT`. The refusal lands in ListView's banner, as-is -- the
+ * backend names the reason better than a generic message would.
  */
-async function remove(row: AccountRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteAccount(row.id)
-    // The 404 recovery in useResourceList covers the case where that row was
-    // the last one of the last page.
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This account could not be deleted.'
-  }
-}
+const ACTIONS: RecordAction<AccountRow>[] = [
+  deleteAction<AccountRow>({
+    permission: 'totem.account.delete',
+    header: 'Delete this account?',
+    message: (account) =>
+      `“${account.code} · ${account.name}” and its own categories will be removed.`,
+    remove: (account) => deleteAccount(account.id),
+  }),
+]
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
-  <Message v-if="deleteError" severity="error" :closable="false" class="page__message">
-    {{ deleteError }}
-  </Message>
-
   <ListView
     ref="list"
     :fetch-page="listAccounts"
@@ -123,6 +111,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     :sync-url="syncUrl"
     storage-key="accounts"
     :extra-fields="['code', 'name']"
+    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
     <template #header="{ loading, reload }">
@@ -188,12 +177,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
         severity="secondary"
         aria-label="Edit"
         @click="emit('open', row.id)"
-      />
-      <DeleteButton
-        v-if="canDelete"
-        label="Delete this account?"
-        :message="`“${row.code} · ${row.name}” and its own categories will be removed.`"
-        @confirm="remove(row)"
       />
     </template>
   </ListView>

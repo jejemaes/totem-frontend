@@ -10,15 +10,13 @@
  * `search` the backend ignores.
  */
 import Button from 'primevue/button'
-import Message from 'primevue/message'
 import Tag from 'primevue/tag'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { FilterFields } from '@/components/filters/filters'
-import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
 import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
@@ -56,9 +54,8 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-/** Computeds, not bare `can()` calls: see ContactListView. */
+/** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.budget.update'))
-const canDelete = computed(() => can('totem.budget.delete'))
 
 /** The key the toolbar box writes: this endpoint's own free-text filter. */
 const SEARCH_KEY = 'name'
@@ -123,29 +120,19 @@ function budget(row: ListRow): BudgetRow {
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
-const deleteError = ref<string | null>(null)
-
-async function remove(row: BudgetRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteBudget(row.id)
-    // The 404 recovery in useResourceList covers the case where that row was
-    // the last one of the last page.
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This budget could not be deleted.'
-  }
-}
+const ACTIONS: RecordAction<BudgetRow>[] = [
+  deleteAction<BudgetRow>({
+    permission: 'totem.budget.delete',
+    header: 'Delete this budget?',
+    message: (budget) => `“${budget.name}” will be removed, with its positions and lines.`,
+    remove: (budget) => deleteBudget(budget.id),
+  }),
+]
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
-  <Message v-if="deleteError" severity="error" :closable="false" class="page__message">
-    {{ deleteError }}
-  </Message>
-
   <ListView
     ref="list"
     :fetch-page="listBudgets"
@@ -156,6 +143,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     :sync-url="syncUrl"
     storage-key="budgets"
     :extra-fields="['name']"
+    :actions="ACTIONS"
     @loaded="emit('loaded', $event)"
   >
     <template #header="{ loading, reload }">
@@ -225,12 +213,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
         severity="secondary"
         aria-label="Edit"
         @click="emit('open', row.id)"
-      />
-      <DeleteButton
-        v-if="canDelete"
-        label="Delete this budget?"
-        :message="`“${row.name}” will be removed, with its positions and lines.`"
-        @confirm="remove(row)"
       />
     </template>
   </ListView>
