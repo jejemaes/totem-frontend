@@ -86,7 +86,7 @@ import {
   type RecordBrowserContext,
 } from '@/components/records/context'
 import { resolveSource, type RecordSource } from '@/components/records/recordSource'
-import { useActionRunner } from '@/composables/useActionRunner'
+import { humanizeField, useActionRunner } from '@/composables/useActionRunner'
 import { usePublishedRecordSet } from '@/composables/usePublishedRecordSet'
 import { useResourceList, type ListFetcher } from '@/composables/useResourceList'
 
@@ -374,7 +374,8 @@ function onKeydown(record: R, event: KeyboardEvent): void {
   activate(record, event)
 }
 
-const runner = useActionRunner()
+// A card has no column header: a refused field is named after its API name.
+const runner = useActionRunner(undefined, { labelOf: humanizeField })
 const actionError = runner.error
 
 /** A card has no form to re-seed: an answered record means a reload too. */

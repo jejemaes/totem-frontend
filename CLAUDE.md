@@ -501,7 +501,12 @@ record.
   Hence no `extra-fields` on a form. The buttons are disabled while the form is dirty (an action
   acts on what is stored, and its reload would discard the edit) and absent on a create form.
 - `useActionRunner` holds what surrounds a run: the confirm, the busy `running` key, the refusal
-  in `error`, ONE run at a time. Containers read its outcome; a view never calls it itself.
+  in `error`, ONE run at a time. Containers read its outcome; a view never calls it itself. A
+  container with no field to put a field-keyed refusal on (a list, a card grid, the selection
+  bar) passes `labelOf`, and the banner NAMES the fields -- one sentence per distinct message
+  (`Name, Date: Required to confirm the expense.`), by the table's column headers (ListView lends
+  them to the container through `RecordViewHandle.labelOf`), else the API name humanized. A
+  form passes none: its fields show their own message.
 - A view declares `RecordAction<XxxDetail>[]`, its `run` closing over its own `resources/`
   module. `<FormView>` takes `ActionEntry<object>[]`: `object`, because a detail declared as an
   `interface` has no index signature and is not a `Record<string, unknown>`; and `condition` /
