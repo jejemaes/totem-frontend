@@ -2,13 +2,14 @@
  * What a record action IS, and which ones a screen shows -- with no dependency
  * on Vue.
  *
- * One declaration serves every container that acts on records it HOLDS: the
- * "⋮" menu of a card and the column of buttons beside a form. They used to be
- * one type per container -- `CardMenuItem` first -- and an action such as
+ * One declaration serves every component that acts on records it HOLDS: the
+ * "⋮" menu of a card (CardView), a list row's buttons (ListView) and the
+ * column of buttons beside a form (FormView). They used to be one type per
+ * component -- `CardMenuItem` first -- and an action such as
  * "Archive" would have been declared once per screen it appears on, each copy
  * free to forget the permission or the state the others check.
  *
- * The bar over a list's or a card grid's SELECTION declares a
+ * The bar over a list's or a card grid's SELECTION (RecordBrowser's) declares a
  * `SelectionAction` instead, handed a FILTER rather than records: a selection
  * spans pages, and the records of a page never shown were never loaded -- no
  * `condition` can be asked of them, no array of them can be built. A filter
@@ -18,7 +19,7 @@
  *
  * Only the DECLARATION is shared here. How an action is drawn (a menu entry, a
  * button) and what happens around its run (a busy flag, a refusal, a reload)
- * belong to its container and to `useActionRunner`.
+ * belong to the component drawing it and to `useActionRunner`.
  */
 
 import type { ListFilters } from '@/api/list'
@@ -55,9 +56,9 @@ interface ActionBase {
   /** The scope it needs; hidden without it. Cosmetic: the backend re-checks. */
   permission?: string
   /**
-   * The container reloads its records once the run succeeds. OFF by default:
-   * an action that opens a Dialog or downloads a file changed nothing, and a
-   * reload would flash a form's skeleton for it.
+   * The list, the grid or the form reloads its records once the run succeeds.
+   * OFF by default: an action that opens a Dialog or downloads a file changed
+   * nothing, and a reload would flash a form's skeleton for it.
    */
   reload?: boolean
 }
@@ -107,7 +108,7 @@ export type ActionEntry<R = Record<string, unknown>> = RecordAction<R> | ActionS
  * One action on a list's selection: the cog of the selection bar.
  *
  * `run` is handed the selection as the LIST'S OWN FILTER TYPE `F` -- the
- * request's shape, ready for `bodyFilters` -- built by the container
+ * request's shape, ready for `bodyFilters` -- built by RecordBrowser
  * (actions/selectionBar.ts) from the criteria that make up the list:
  *
  * - its DOMAIN, the filters the screen fixed and the user cannot change (the
@@ -120,7 +121,7 @@ export type ActionEntry<R = Record<string, unknown>> = RecordAction<R> | ActionS
  * No `condition`: it would have to be asked of records never loaded. An
  * action that only applies to some states is offered anyway, and the backend
  * refuses the set -- all or nothing, a 422 naming the record refused, shown in
- * the container's banner. No answered record either: a page of them is reloaded
+ * RecordBrowser's banner. No answered record either: a page of them is reloaded
  * through `reload`.
  */
 export interface SelectionAction<F extends ListFilters = ListFilters> extends ActionBase {
@@ -214,8 +215,8 @@ export function visibleButtons<R>(
  * Every list view used to carry its own `remove()` and `deleteError` around a
  * <DeleteButton> -- the same fifteen lines but for the endpoint and two
  * sentences, and as many chances to forget the reload or swallow the refusal.
- * The refusal ("this account still holds movements") now lands in the
- * container's banner, as-is: the backend names the reason better.
+ * The refusal ("this account still holds movements") now lands in the list's
+ * or the card grid's banner, as-is: the backend names the reason better.
  *
  * NOT for a form: <FormView> has its own Delete, which leaves the record
  * once it is gone -- a reload there would ask for a record that no longer
