@@ -7,6 +7,9 @@
  * all, `?fields=` -- exercises the whole view with no backend. The last query
  * is printed under the grid: the keys the cards' <Field>s declared must be
  * there, and nothing else.
+ *
+ * The grid sits in a RecordBrowser, like the list demo: the filter bar, and in
+ * `selectable` mode the selection bar, are the container's.
  */
 import Button from 'primevue/button'
 import SelectButton from 'primevue/selectbutton'
@@ -18,9 +21,9 @@ import type { ListQuery, Page } from '@/api/list'
 import type { ActionEntry, SelectionEntry } from '@/components/actions/actions'
 import Field from '@/components/card/Field.vue'
 import CardView from '@/components/card/CardView.vue'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { FilterFields } from '@/components/filters/filters'
-import { useFilter } from '@/composables/useFilter'
+import { defineRecordSource } from '@/components/records/recordSource'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 
 type DemoDocument = {
   id: string
@@ -143,12 +146,7 @@ const FILTER_FIELDS: FilterFields = {
   state: { type: 'selection', label: 'State', options: { choices: STATE_CHOICES } },
 }
 
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<DemoFilters>(
-  FILTER_FIELDS,
-  { syncUrl: false },
-)
-
-/** `selectable` is display mode with checkboxes and the selection bar. */
+/** `selectable` is display mode with checkboxes and the container's selection bar. */
 const mode = ref<'display' | 'selectable' | 'selection'>('display')
 const selection = ref<string[]>(['doc-2'])
 const selectedNames = ref<string[]>([])
@@ -220,6 +218,12 @@ const SELECTION_ACTIONS: SelectionEntry<DemoFilters>[] = [
   },
 ]
 
+const DEMO_SOURCE = defineRecordSource<DemoDocument, DemoFilters>({
+  fetchPage: fetchDocuments,
+  filterFields: FILTER_FIELDS,
+  selectionActions: SELECTION_ACTIONS,
+})
+
 function open(doc: DemoDocument): void {
   lastAction.value = `Open ${doc.name}`
 }
@@ -240,57 +244,52 @@ function open(doc: DemoDocument): void {
       </label>
     </div>
 
-    <!-- Keyed on the mode, like the list demo: a view is created in one mode. -->
-    <CardView
+    <!-- Keyed on the mode, like the list demo: a container is created in one
+         mode, and handed no selection in display mode. -->
+    <RecordBrowser
       :key="mode"
-      v-model:selection="selection"
-      :fetch-page="fetchDocuments"
-      :filters="filters"
+      :selection="mode === 'display' ? [] : selection"
+      :source="DEMO_SOURCE"
+      view-type="card"
       :mode="mode === 'selection' ? 'selection' : 'display'"
-      :selectable="mode === 'selectable'"
-      :selection-actions="SELECTION_ACTIONS"
-      :menu="MENU"
-      :extra-fields="['state']"
-      empty-text="No document matches."
-      @click="open"
-      @selection-rows="selectedNames = $event.map((doc) => doc.name)"
+      @update:selection="selection = $event"
+      search-placeholder="Search a name…"
     >
-      <template #header="{ loading, reload }">
-        <MultiRecordFilters
-          :fields="FILTER_FIELDS"
-          :filters="filters"
-          :active-filters="activeFilters"
-          :loading="loading"
-          search-placeholder="Search a name…"
-          @apply="setFilters"
-          @patch="updateFilters"
-          @refresh="reload"
-        />
+      <template #card>
+        <CardView
+          :source="DEMO_SOURCE"
+          :selectable="mode === 'selectable'"
+          :menu="MENU"
+          :extra-fields="['state']"
+          empty-text="No document matches."
+          @click="open"
+          @selection-rows="selectedNames = $event.map((doc) => doc.name)"
+        >
+          <template #cover>
+            <Field name="cover" widget="media_image" />
+          </template>
+          <template #title>
+            <Field name="name" />
+          </template>
+          <template #subtitle>
+            <Field name="author" widget="many2one" />
+          </template>
+          <template #content>
+            <div class="card-demo__content">
+              <Field name="summary" widget="text" :options="{ truncate: 90 }" />
+              <Field name="pages" widget="integer" label="Pages" />
+              <Field name="updated_at" widget="datetime" label="Updated" />
+            </div>
+          </template>
+          <template #footer="{ data }">
+            <Field name="tags" widget="many2many_tags" />
+            <Tag v-if="data.state === 'published'" value="Published" severity="success" />
+            <Button label="Preview" icon="pi pi-eye" size="small" text
+                    @click="lastAction = `Preview ${data.name}`" />
+          </template>
+        </CardView>
       </template>
-
-      <template #cover>
-        <Field name="cover" widget="media_image" />
-      </template>
-      <template #title>
-        <Field name="name" />
-      </template>
-      <template #subtitle>
-        <Field name="author" widget="many2one" />
-      </template>
-      <template #content>
-        <div class="card-demo__content">
-          <Field name="summary" widget="text" :options="{ truncate: 90 }" />
-          <Field name="pages" widget="integer" label="Pages" />
-          <Field name="updated_at" widget="datetime" label="Updated" />
-        </div>
-      </template>
-      <template #footer="{ data }">
-        <Field name="tags" widget="many2many_tags" />
-        <Tag v-if="data.state === 'published'" value="Published" severity="success" />
-        <Button label="Preview" icon="pi pi-eye" size="small" text
-                @click="lastAction = `Preview ${data.name}`" />
-      </template>
-    </CardView>
+    </RecordBrowser>
 
     <p v-if="mode === 'selection'" class="note">
       Selected ids: {{ selection.join(', ') || 'none' }}

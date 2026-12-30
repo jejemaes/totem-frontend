@@ -7,6 +7,11 @@
  * the search filter and, above all, `?fields=` -- exercises the whole
  * framework with no backend and no session. The last query is printed under
  * the table: ticking a column in the cog must show up there as a new field.
+ *
+ * The table sits in a RecordBrowser, like every routed list: the filter bar,
+ * and in `selectable` mode the selection bar, are the container's. Under
+ * pages/ rather than views/ for that reason -- a view never imports a
+ * container -- and because it is a demo screen, not a reusable view.
  */
 import Button from 'primevue/button'
 import SelectButton from 'primevue/selectbutton'
@@ -15,11 +20,11 @@ import { ref } from 'vue'
 
 import type { ListQuery, Page } from '@/api/list'
 import type { SelectionEntry } from '@/components/actions/actions'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { FilterFields } from '@/components/filters/filters'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
-import { useFilter } from '@/composables/useFilter'
+import { defineRecordSource } from '@/components/records/recordSource'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 
 type DemoRow = {
   id: string
@@ -153,14 +158,9 @@ const FILTER_FIELDS: FilterFields = {
   active: { type: 'boolean', label: 'Active', help_text: 'Keep the active kiosks.' },
 }
 
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<DemoFilters>(
-  FILTER_FIELDS,
-  { syncUrl: false },
-)
-
 const SORTABLE = ['name', 'code', 'quantity', 'amount', 'due_date', 'status'] as const
 
-/** `selectable` is display mode with checkboxes and the selection bar. */
+/** `selectable` is display mode with checkboxes and the container's selection bar. */
 const mode = ref<'display' | 'selectable' | 'selection'>('display')
 const selection = ref<string[]>(['row-2', 'row-15'])
 const selectedNames = ref<string[]>([])
@@ -197,6 +197,14 @@ const SELECTION_ACTIONS: SelectionEntry<DemoFilters>[] = [
     run: () => Promise.reject(new Error('The demo store refused this action.')),
   },
 ]
+
+const DEMO_SOURCE = defineRecordSource<DemoRow, DemoFilters>({
+  fetchPage: fetchTable,
+  filterFields: FILTER_FIELDS,
+  sortField: 'name',
+  sortable: SORTABLE,
+  selectionActions: SELECTION_ACTIONS,
+})
 </script>
 
 <template>
@@ -214,64 +222,58 @@ const SELECTION_ACTIONS: SelectionEntry<DemoFilters>[] = [
       </label>
     </div>
 
-    <!-- Keyed on the mode: a ListView is created in one mode and stays in it,
-         like a view a Dialog remounts per open. -->
-    <ListView
+    <!-- Keyed on the mode: a container and its list are created in one mode
+         and stay in it, like a picker a Dialog remounts per open. No
+         selection in display mode: the container would show its bar for it,
+         with no checkbox to clear it from. -->
+    <RecordBrowser
       :key="mode"
-      v-model:selection="selection"
-      :fetch-page="fetchTable"
-      :filters="filters"
-      sort-field="name"
-      :sortable="SORTABLE"
+      :selection="mode === 'display' ? [] : selection"
+      :source="DEMO_SOURCE"
+      view-type="list"
       :mode="mode === 'selection' ? 'selection' : 'display'"
-      :selectable="mode === 'selectable'"
-      :selection-actions="SELECTION_ACTIONS"
-      storage-key="form-demo"
-      empty-text="No kiosk matches."
-      @selection-rows="selectedNames = $event.map((row) => row.name)"
+      @update:selection="selection = $event"
+      search-placeholder="Search a name or a code…"
     >
-      <template #header="{ loading, reload }">
-        <MultiRecordFilters
-          :fields="FILTER_FIELDS"
-          :filters="filters"
-          :active-filters="activeFilters"
-          :loading="loading"
-          search-placeholder="Search a name or a code…"
-          @apply="setFilters"
-          @patch="updateFilters"
-          @refresh="reload"
-        />
-      </template>
+      <template #list>
+        <ListView
+          :source="DEMO_SOURCE"
+          :selectable="mode === 'selectable'"
+          storage-key="form-demo"
+          empty-text="No kiosk matches."
+          @selection-rows="selectedNames = $event.map((row) => row.name)"
+        >
+          <Field name="name" label="Name" sortable :width="16">
+            <template #default="{ row }">
+              <strong>{{ row.name }}</strong>
+            </template>
+          </Field>
+          <Field name="code" label="Code" sortable help="Not in the search: filter on the name." />
+          <Field name="active" widget="boolean" label="Active" />
+          <Field name="quantity" widget="integer" label="Qty" sortable />
+          <Field name="amount" widget="float" label="Amount" sortable
+                 :options="{ maxFractionDigits: 2 }" />
+          <Field name="due_date" widget="date" label="Due" sortable />
+          <Field name="seen_at" widget="datetime" label="Seen at" :default-display="false" />
+          <Field name="status" widget="selection" label="Status" sortable
+                 :options="{ choices: [
+                   { value: 'draft', label: 'Draft' },
+                   { value: 'sent', label: 'Sent' },
+                   { value: 'done', label: 'Done' },
+                 ] }"
+                 help="'archived' has no label: it shows raw." />
+          <Field name="color" widget="color" label="Colour" :default-display="false" />
+          <Field name="country" widget="many2one" label="Country" />
+          <Field name="tags" widget="many2many_tags" label="Tags" :default-display="false"
+                 help="Hidden by default: tick it in the cog, the request gains `tags`." />
 
-      <Field name="name" label="Name" sortable :width="16">
-        <template #default="{ row }">
-          <strong>{{ row.name }}</strong>
-        </template>
-      </Field>
-      <Field name="code" label="Code" sortable help="Not in the search: filter on the name." />
-      <Field name="active" widget="boolean" label="Active" />
-      <Field name="quantity" widget="integer" label="Qty" sortable />
-      <Field name="amount" widget="float" label="Amount" sortable
-             :options="{ maxFractionDigits: 2 }" />
-      <Field name="due_date" widget="date" label="Due" sortable />
-      <Field name="seen_at" widget="datetime" label="Seen at" :default-display="false" />
-      <Field name="status" widget="selection" label="Status" sortable
-             :options="{ choices: [
-               { value: 'draft', label: 'Draft' },
-               { value: 'sent', label: 'Sent' },
-               { value: 'done', label: 'Done' },
-             ] }"
-             help="'archived' has no label: it shows raw." />
-      <Field name="color" widget="color" label="Colour" :default-display="false" />
-      <Field name="country" widget="many2one" label="Country" />
-      <Field name="tags" widget="many2many_tags" label="Tags" :default-display="false"
-             help="Hidden by default: tick it in the cog, the request gains `tags`." />
-
-      <template #actions="{ row }">
-        <Button icon="pi pi-pencil" text rounded size="small" severity="secondary"
-                aria-label="Edit" @click="opened = String(row.id)" />
+          <template #actions="{ row }">
+            <Button icon="pi pi-pencil" text rounded size="small" severity="secondary"
+                    aria-label="Edit" @click="opened = String(row.id)" />
+          </template>
+        </ListView>
       </template>
-    </ListView>
+    </RecordBrowser>
 
     <p v-if="mode === 'selection'" class="note">
       Selected ids: {{ selection.join(', ') || 'none' }}

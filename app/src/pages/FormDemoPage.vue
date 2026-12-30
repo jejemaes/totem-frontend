@@ -16,10 +16,10 @@ import FieldSwitch from '@/components/form/FieldSwitch.vue'
 import Field from '@/components/form/fields/Field.vue'
 import Form from '@/components/form/Form.vue'
 import { CURRENCY_CODE_CHOICES } from '@/resources/currencies'
-import CardViewDemo from '@/views/demo/CardViewDemo.vue'
-import ChartViewDemo from '@/views/demo/ChartViewDemo.vue'
-import FormViewDemo from '@/views/demo/FormViewDemo.vue'
-import ListViewDemo from '@/views/demo/ListViewDemo.vue'
+import CardViewDemo from '@/pages/demo/CardViewDemo.vue'
+import ChartViewDemo from '@/pages/demo/ChartViewDemo.vue'
+import FormViewDemo from '@/pages/demo/FormViewDemo.vue'
+import ListViewDemo from '@/pages/demo/ListViewDemo.vue'
 
 /*
  * Demo page: nothing is sent to the backend. It exists so a form definition can
