@@ -3,7 +3,7 @@
  * stands for which filter, where an upload goes, where a drop moves to.
  *
  * The SELECTED folder is not state of its own. It is read back from the two
- * invisible filters of documentFilters.ts -- `folder` and `folder_tree` --
+ * invisible filters of documentSource.ts -- `folder` and `folder_tree` --
  * because those are what the list sends and what the URL keeps; a separate
  * "selected node" would be a second truth, wrong after a Back or a shared link.
  * A click writes the filters, and the highlight follows them:

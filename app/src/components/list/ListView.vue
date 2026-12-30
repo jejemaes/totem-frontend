@@ -27,7 +27,9 @@
  *
  * Like every view, it knows no route and no resource: `fetchPage` and
  * `resequence` are callbacks, so the layering rule holds and a Dialog can
- * mount it as is.
+ * mount it as is. A `source` (records/recordSource.ts) hands it the fetch,
+ * the sort, the extra fields and both kinds of actions in one prop; a prop
+ * given beside it wins.
  */
 import Button from 'primevue/button'
 import Column from 'primevue/column'
@@ -62,6 +64,7 @@ import {
   selectionMenuItems,
   type SelectionState,
 } from '@/components/actions/selectionBar'
+import { resolveSource, type RecordSource } from '@/components/records/recordSource'
 import { useActionRunner } from '@/composables/useActionRunner'
 import { usePublishedRecordSet } from '@/composables/usePublishedRecordSet'
 import { useResourceList, type ListFetcher } from '@/composables/useResourceList'
@@ -98,7 +101,10 @@ const vTooltip = Tooltip
 
 const props = withDefaults(
   defineProps<{
-    fetchPage: ListFetcher<R, F>
+    /** What a resource's views share -- read once, like the props it stands for. */
+    source?: RecordSource<R, F>
+    /** Required, here or in `source`. */
+    fetchPage?: ListFetcher<R, F>
     /** From useFilter. Any change returns to page 1. */
     filters?: F
     /**
@@ -170,24 +176,28 @@ const props = withDefaults(
     size?: 'small'
   }>(),
   {
+    source: undefined,
+    fetchPage: undefined,
     filters: undefined,
     domain: undefined,
-    sortField: null,
-    sortOrder: 1,
+    // Undefined, not their defaults: a default would hide the source's value
+    // (see resolveSource).
+    sortField: undefined,
+    sortOrder: undefined,
     sortable: undefined,
     pageSize: 10,
     paginator: 'full',
     syncUrl: false,
     mode: 'display',
     selectable: false,
-    actions: () => [],
-    selectionActions: () => [],
+    actions: undefined,
+    selectionActions: undefined,
     selection: () => [],
     storageKey: undefined,
     resequence: undefined,
     resequencePaged: false,
     sequenceField: 'sequence',
-    extraFields: () => [],
+    extraFields: undefined,
     emptyText: 'No record yet.',
     size: undefined,
   },
@@ -275,22 +285,34 @@ const menuColumns = computed(() => {
 
 // --------------------------------------------------------------------- data
 
+/** The props a source stands for, merged with it once: neither is swapped
+    under a mounted list. */
+const settings = resolveSource(props.source, {
+  fetchPage: props.fetchPage,
+  sortField: props.sortField,
+  sortOrder: props.sortOrder,
+  sortable: props.sortable,
+  extraFields: props.extraFields,
+  recordActions: props.actions,
+  selectionActions: props.selectionActions,
+})
+
 const orderable = computed(() => Boolean(props.resequence) && props.mode === 'display')
 
 const list = useResourceList<R, F>({
-  fetchPage: props.fetchPage,
+  fetchPage: settings.fetchPage,
   filters: props.filters,
   domain: () => props.domain ?? {},
   // EVERY row when orderable: the new order has to be sent whole -- unless the
   // route takes the page's offset.
   pageSize: props.resequence && !props.resequencePaged ? MAX_PAGE_SIZE : props.pageSize,
-  sortField: props.resequence ? props.sequenceField : props.sortField,
-  sortOrder: props.sortOrder,
-  sortable: props.sortable,
+  sortField: props.resequence ? props.sequenceField : settings.sortField,
+  sortOrder: settings.sortOrder,
+  sortable: settings.sortable,
   syncUrl: props.syncUrl && props.mode === 'display',
   fields: () =>
     requestedFields(declarations.value, columnState.value, [
-      ...props.extraFields,
+      ...settings.extraFields,
       ...(props.resequence ? [props.sequenceField] : []),
     ]),
   // The columns are only known once the <Field>s below have run their setup,
@@ -330,13 +352,13 @@ onScopeDispose(() => mask.dispose())
     rows ARE the sequence order. */
 function isSortable(column: ListColumn): boolean {
   if (!column.sortable || orderable.value) return false
-  return !props.sortable || props.sortable.includes(column.name)
+  return !settings.sortable || settings.sortable.includes(column.name)
 }
 
 if (import.meta.env.DEV) {
   watch(declarations, (columns) => {
     for (const column of columns) {
-      if (column.sortable && props.sortable && !props.sortable.includes(column.name)) {
+      if (column.sortable && settings.sortable && !settings.sortable.includes(column.name)) {
         console.warn(
           `<Field name="${column.name}" sortable>: not in the list's \`sortable\`, left unsortable.`,
         )
@@ -500,7 +522,7 @@ async function runSelectionAction(action: SelectionAction<F>): Promise<void> {
 const selectionMenu = ref<InstanceType<typeof Menu> | null>(null)
 
 const selectionItems = computed(() =>
-  selectionMenuItems(props.selectionActions, can, running.value !== null, (action) => {
+  selectionMenuItems(settings.selectionActions, can, running.value !== null, (action) => {
     void runSelectionAction(action)
   }),
 )
@@ -514,9 +536,9 @@ const selectionItems = computed(() =>
  */
 const rowButtons = computed(() => {
   const buttons = new Map<string, RecordAction<R>[]>()
-  if (props.mode !== 'display' || !props.actions.length) return buttons
+  if (props.mode !== 'display' || !settings.recordActions.length) return buttons
   for (const row of rows.value) {
-    buttons.set(String(row.id), visibleButtons(props.actions, [row], can))
+    buttons.set(String(row.id), visibleButtons(settings.recordActions, [row], can))
   }
   return buttons
 })

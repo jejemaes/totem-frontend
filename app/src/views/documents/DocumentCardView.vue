@@ -1,21 +1,17 @@
 <script setup lang="ts">
 /*
- * The documents as cards, with the SAME filter bar as DocumentListView -- one
- * declaration, documentFilters.ts, so a switch between the two keeps the
- * filters.
+ * The documents as cards, on the SAME source as DocumentListView --
+ * documentSource.ts: the fetch, the sort, the filters, and the "⋮" (Download,
+ * Delete). A switch between the two keeps the filters, and a document does
+ * the same things however it is drawn.
  *
  * The cover is the thumbnail the backend made at upload (images and PDFs);
  * anything else -- a text, a spreadsheet, a file whose preview failed -- gets
  * its type's icon, so the grid keeps one height. Router-free like every view:
  * a click on a card emits `open`, and the page decides it is a route push.
- *
- * What a card can do sits in its "⋮" menu, as record actions: Download, on a
- * file only -- a text has none. It reads `file`, which no <Field> declares,
- * hence `extra-fields`.
  */
 import { useTemplateRef } from 'vue'
 
-import type { RecordAction } from '@/components/actions/actions'
 import CardView from '@/components/card/CardView.vue'
 import Field from '@/components/card/Field.vue'
 import type { CardRecord } from '@/components/card/fields/types'
@@ -23,15 +19,12 @@ import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import { useFilter, type RecordFilters } from '@/composables/useFilter'
 import {
   documentIcon,
-  DOCUMENT_SORTABLE,
-  listDocuments,
   type DocumentFilters,
   type DocumentRow,
 } from '@/resources/documents'
 import { displayUser } from '@/resources/users'
 
-import { DOWNLOAD_DOCUMENT } from './documentActions'
-import { DOCUMENT_FILTER_FIELDS } from './documentFilters'
+import { DOCUMENT_SOURCE } from './documentSource'
 import { startDocumentDrag } from './documentFolderTree'
 
 const props = withDefaults(
@@ -61,7 +54,7 @@ const emit = defineEmits<{
 const { filters, setFilters, updateFilters, activeFilters } =
   props.filter ??
   useFilter<DocumentFilters>(
-    DOCUMENT_FILTER_FIELDS,
+    DOCUMENT_SOURCE.filterFields,
     // EXPLICIT: useFilter reads the URL by default.
     { syncUrl: props.syncUrl },
   )
@@ -77,12 +70,6 @@ function document(record: CardRecord): DocumentRow {
  */
 const USER_OPTIONS = { relationDisplay: displayUser }
 
-/** The same Download as the table's rows: documentActions.ts. */
-const MENU: RecordAction<DocumentRow>[] = [DOWNLOAD_DOCUMENT]
-
-/** The key the menu reads, which no <Field> of the card declares. */
-const EXTRA_FIELDS = ['file']
-
 const cards = useTemplateRef<{ reload(): Promise<void> }>('cards')
 
 defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.resolve() })
@@ -91,22 +78,17 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
 <template>
   <CardView
     ref="cards"
-    :fetch-page="listDocuments"
+    :source="DOCUMENT_SOURCE"
     :filters="filters"
-    sort-field="create_date"
-    :sort-order="-1"
-    :sortable="DOCUMENT_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     empty-text="No document."
-    :menu="MENU"
-    :extra-fields="EXTRA_FIELDS"
     @click="emit('open', String($event.id))"
     @loaded="emit('loaded', $event)"
   >
     <template #header="{ loading, reload }">
       <MultiRecordFilters
-        :fields="DOCUMENT_FILTER_FIELDS"
+        :fields="DOCUMENT_SOURCE.filterFields"
         :filters="filters"
         :active-filters="activeFilters"
         :loading="loading"

@@ -44,6 +44,7 @@ app/                  # the Vue project -- package.json lives HERE, not at the r
       form/       Form.vue, FormView.vue, context.ts, FieldSwitch, FormColumns, FieldGroup,
                   fields/, widget/
       filters/    MultiRecordFilters.vue, filters.ts
+      records/    recordSource.ts (what a resource's record views share: RecordSource)
       list/       ListView.vue, Field.vue, context.ts, ColumnMenu.vue, DeleteButton.vue, fields/
     composables/  useResourceList.ts, useResourceGroups.ts, useResourceForm.ts, useFilter.ts,
                   useActionRunner.ts, useTheme.ts
@@ -272,6 +273,23 @@ serves create and edit; the difference is only the scopes.
 Copy `views/contacts/ContactTagListView.vue` + `pages/contacts/ContactTagsPage.vue` — the smallest
 complete example. Wrap permission checks in a `computed`, never a bare `can()` in the template:
 `can()` instantiates the store on every evaluation.
+
+### Record sources
+
+A resource drawn by more than one view -- a table and cards, later a container's filter bar or a
+picker in a Dialog -- declares what those views share ONCE, in `views/<feature>/xxxSource.ts`:
+`XXX_SOURCE = defineRecordSource<XxxRow, XxxFilters>({ fetchPage, filterFields, sortField,
+sortOrder, sortable, extraFields, recordActions, selectionActions })`
+(`components/records/recordSource.ts`). `<ListView :source>` and `<CardView :source>` read it in
+place of `fetch-page`, `sort-*`, `sortable`, `extra-fields`, `actions` / `menu` and
+`selection-actions`; the view still creates its filter STATE with
+`useFilter(XXX_SOURCE.filterFields, ...)` and passes `filters`. `resolveSource` merges them once,
+at setup: a prop given beside the source WINS (`null` counting as unsaid), except
+`extraFields`, MERGED -- the source's are what its actions read, the view's what its slots read.
+Not in a source: the page size (cards and rows page differently), the columns and slots, and a
+chart's `fetch-groups`. Copy `views/documents/documentSource.ts` (two views) or
+`views/accounting/expenseSource.ts` (selection actions); a resource with one view may still pass
+the props directly.
 
 ### The filter bar
 
@@ -855,6 +873,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | `CardView.vue`                 | `card/cardView.ts`      |
 | every record action            | `actions/actions.ts`, `composables/useActionRunner.ts` |
 | `SelectionBar.vue`             | `actions/selectionBar.ts` |
+| `:source` on ListView / CardView | `records/recordSource.ts` |
 | every card field               | `card/fields/cardFields.ts` (+ `list/fields/cells.ts`) |
 
 Follow that split for anything new: if a bug would stay invisible until a user hits it, its logic

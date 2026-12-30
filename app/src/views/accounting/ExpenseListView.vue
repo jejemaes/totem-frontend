@@ -10,56 +10,31 @@
  * are OFF -- the cog ticks them. A column order a user already saved wins over
  * the declaration order (see columns.ts).
  *
- * The number is fetched even when its column is unticked (`extra-fields`):
- * the delete confirmation quotes it. Delete is a record action (`deleteAction`):
- * an expense with payments or movements is refused by its `PROTECT` foreign
- * keys, and the backend's message lands in ListView's banner, as-is.
- *
- * The rows are `selectable`: Confirm and Reset to draft run on the selection,
- * the routes taking a filter already -- the picked ids, or on "Select all" the
- * list's filters as they stand, search and URL included. An unfiltered
- * "Select all" is refused by the backend: an empty filter would be every
- * expense, and it asks for at least one. Offered whatever the statuses picked --
- * a selection action has no `condition` -- and refused as a whole by the
- * backend when one expense cannot go: the 422 names it in ListView's banner.
+ * The fetch, the sort, the filters and the actions are EXPENSE_SOURCE's
+ * (expenseSource.ts): one row's Delete, and Confirm / Reset to draft on the
+ * selection -- the rows are `selectable`.
  */
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import { computed, useTemplateRef } from 'vue'
 
 import { can } from '@/auth/permissions'
-import { deleteAction, type RecordAction, type SelectionEntry } from '@/components/actions/actions'
-import type { FilterFields } from '@/components/filters/filters'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import { useFilter } from '@/composables/useFilter'
+import { displayAccount } from '@/resources/accounts'
+import { displayContact } from '@/resources/contacts'
 import {
-  accountCategoryDisplayNames,
-  searchAccountCategories,
-} from '@/resources/accountCategories'
-import { accountDisplayNames, displayAccount, searchAccounts } from '@/resources/accounts'
-import { contactDisplayNames, displayContact, searchContacts } from '@/resources/contacts'
-import {
-  deleteExpense,
-  displayExpense,
-  EXPENSE_PAYMENT_STATUS_CHOICES,
-  EXPENSE_SORTABLE,
-  EXPENSE_STATUS_CHOICES,
-  EXPENSE_TYPE_CHOICES,
   expensePaymentStatusLabel,
   expensePaymentStatusSeverity,
   expenseStatusLabel,
   expenseStatusSeverity,
-  expenseDisplayNames,
   expenseTypeLabel,
-  listExpenses,
-  searchExpenses,
-  confirmExpenses,
-  resetExpenses,
   type ExpenseFilters,
-  type ExpenseRow,
 } from '@/resources/expenses'
+
+import { EXPENSE_SOURCE } from './expenseSource'
 
 const props = withDefaults(
   defineProps<{
@@ -80,146 +55,14 @@ const emit = defineEmits<{
 /** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.expense.update'))
 
-/**
- * The filters this screen offers, keyed by the query parameter the API takes.
- * `allowNull` on `category` alone: every other MultiValue of the backend is
- * declared `allow_null=False` -- an expense always has a supplier and an
- * account, while its category is optional.
- *
- * The category filter offers EVERY category, not `applicable_to` one account
- * as the form does: the list spans all the accounts.
- */
-const FILTER_FIELDS: FilterFields = {
-  search: {
-    type: 'string',
-    label: 'Search',
-    help_text: 'Matches the number, the name or the supplier reference.',
-  },
-  // What an upload's toast links to (`?id=a,b`): the expenses it created.
-  id: {
-    type: 'many2one',
-    widget: 'many2many_tags',
-    label: 'Expenses',
-    help_text: 'Keep these expenses only.',
-    options: {
-      fetch: searchExpenses,
-      resolve: expenseDisplayNames,
-      relationDisplay: displayExpense,
-    },
-  },
-  contact: {
-    type: 'many2one',
-    widget: 'many2many_tags',
-    label: 'Supplier',
-    help_text: 'Keep the expenses of these suppliers.',
-    options: {
-      fetch: searchContacts,
-      resolve: contactDisplayNames,
-      relationDisplay: displayContact,
-      permission: 'totem.contact.read',
-    },
-  },
-  account: {
-    type: 'many2one',
-    widget: 'many2many_tags',
-    label: 'Account',
-    help_text: 'Keep the expenses booked on these accounts.',
-    options: {
-      fetch: searchAccounts,
-      resolve: accountDisplayNames,
-      relationDisplay: displayAccount,
-      permission: 'totem.account.read',
-    },
-  },
-  category: {
-    type: 'many2one',
-    widget: 'many2many_tags',
-    label: 'Category',
-    help_text: 'Keep the expenses filed under these categories.',
-    allowNull: true,
-    nullLabel: 'Uncategorized',
-    options: {
-      fetch: searchAccountCategories,
-      resolve: accountCategoryDisplayNames,
-      permission: 'totem.accountcategory.read',
-    },
-  },
-  status: {
-    type: 'selection',
-    widget: 'many2many_tags',
-    label: 'Status',
-    help_text: 'Keep the expenses in these statuses.',
-    options: { choices: [...EXPENSE_STATUS_CHOICES] },
-  },
-  type: {
-    type: 'selection',
-    widget: 'many2many_tags',
-    label: 'Type',
-    help_text: 'Keep the expenses of these types.',
-    options: { choices: [...EXPENSE_TYPE_CHOICES] },
-  },
-  payment_status: {
-    type: 'selection',
-    widget: 'many2many_tags',
-    label: 'Payment status',
-    help_text: 'Keep the expenses in these payment statuses.',
-    options: { choices: [...EXPENSE_PAYMENT_STATUS_CHOICES] },
-  },
-  // Calendar days, both INCLUSIVE: the backend compares with gte / lte on a
-  // DateField, so "to 16/10" keeps the 16th.
-  date_from: {
-    type: 'date',
-    label: 'From',
-    help_text: 'Expenses dated on or after this day.',
-  },
-  date_to: {
-    type: 'date',
-    label: 'To',
-    help_text: 'Expenses dated on or before this day.',
-  },
-}
-
 const { filters, setFilters, updateFilters, activeFilters } = useFilter<ExpenseFilters>(
-  FILTER_FIELDS,
+  EXPENSE_SOURCE.filterFields,
   // EXPLICIT: useFilter reads the URL by default.
   { syncUrl: props.syncUrl },
 )
 
 /** Each amount is written in its own row's currency. */
 const MONETARY = { currencyField: 'currency_code' }
-
-/** Both reload: the statuses (and the due amounts) of the page change. */
-const SELECTION_ACTIONS: SelectionEntry<ExpenseFilters>[] = [
-  {
-    key: 'confirm',
-    label: 'Confirm',
-    icon: 'pi pi-check',
-    permission: 'totem.expense.update',
-    reload: true,
-    run: (filter) => confirmExpenses(filter),
-  },
-  {
-    key: 'reset',
-    label: 'Reset to draft',
-    icon: 'pi pi-undo',
-    permission: 'totem.expense.update',
-    confirm: {
-      header: 'Reset these expenses to draft?',
-      message: 'Their movements are deleted. Refused while one still has payments.',
-    },
-    reload: true,
-    run: (filter) => resetExpenses(filter),
-  },
-]
-
-const ACTIONS: RecordAction<ExpenseRow>[] = [
-  deleteAction<ExpenseRow>({
-    permission: 'totem.expense.delete',
-    header: 'Delete this expense?',
-    message: (expense) => `“${expense.number}” will be deleted, with its file.`,
-    remove: (expense) => deleteExpense(expense.id),
-  }),
-]
 
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
@@ -229,23 +72,17 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 <template>
   <ListView
     ref="list"
-    :fetch-page="listExpenses"
+    :source="EXPENSE_SOURCE"
     :filters="filters"
-    sort-field="date"
-    :sort-order="-1"
-    :sortable="EXPENSE_SORTABLE"
     :page-size="pageSize"
     :sync-url="syncUrl"
     storage-key="expenses"
-    :extra-fields="['number']"
-    :actions="ACTIONS"
     selectable
-    :selection-actions="SELECTION_ACTIONS"
     @loaded="emit('loaded', $event)"
   >
     <template #header="{ loading, reload }">
       <MultiRecordFilters
-        :fields="FILTER_FIELDS"
+        :fields="EXPENSE_SOURCE.filterFields"
         :filters="filters"
         :active-filters="activeFilters"
         :loading="loading"
@@ -286,7 +123,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       </template>
     </Field>
 
-    <!-- Newest first, the backend's own default. -->
+    <!-- Newest first: the source's default sort. -->
     <Field name="date" widget="date" label="Date" sortable :width="10" />
 
     <Field
