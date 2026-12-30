@@ -579,7 +579,11 @@ opened from published that id), and `<FormView mode="page">` teleports a fallbac
 `<Breadcrumbs>` into `.page__header`, lifted onto a row above the title by CSS `order`. The list's
 crumb is what that list page's own `<Breadcrumbs>` published (`publishCrumbs`: a movement opened
 from an account's movements reads `Accounts / BANK / Movements / …`), else its `meta.title` --
-so a list route needs a `meta.title`. A crumb clicked carries the trail before it, so the form
+so a list route needs a `meta.title`. A list page may also publish its trail itself, with no
+`<Breadcrumbs>` drawn: `DocumentsPage` publishes the folder picked in the panel
+(`folderSteps` / `folderCrumbs`, `views/documents/documentFolderTree.ts`), so a document reads
+`Documents / Invoices / 2026 / …`, each folder leading back to its content -- guarded on its own
+path, since on the way to the form `route` already points at the form. A crumb clicked carries the trail before it, so the form
 reached from `Budgets / Budget X / Chart` still reads `Budgets / Budget X`. A typed URL, a
 create form or a Dialog draws none.
 
