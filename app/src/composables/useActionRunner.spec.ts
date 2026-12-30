@@ -2,7 +2,7 @@ import { effectScope } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ApiError, NON_FIELD } from '@/api/client'
-import type { Confirmation, RecordAction } from '@/components/actions/actions'
+import { ActionCancelled, type Confirmation, type RecordAction } from '@/components/actions/actions'
 
 import {
   humanizeField,
@@ -93,6 +93,17 @@ describe('useActionRunner', () => {
 
     await runner.execute(action({ confirm }), [doc])
     expect(ask).toHaveBeenCalledWith({ header: 'Publish?', message: '1 goes live.' })
+  })
+
+  it('skips, with no refusal, a run the user backed out of', async () => {
+    const { runner } = mount()
+    const outcome = await runner.execute(
+      action({ run: () => Promise.reject(new ActionCancelled()) }),
+      [doc],
+    )
+    expect(outcome).toEqual({ status: 'skipped' })
+    expect(runner.error.value).toBeNull()
+    expect(runner.running.value).toBeNull()
   })
 
   it('does not ask an action without a confirmation', async () => {
