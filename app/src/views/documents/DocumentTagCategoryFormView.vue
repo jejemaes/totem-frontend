@@ -10,7 +10,6 @@ import FormView from '@/components/form/FormView.vue'
 import { useResourceForm } from '@/composables/useResourceForm'
 import {
   createDocumentTagCategory,
-  deleteDocumentTagCategory,
   fetchDocumentTagCategory,
   fetchDocumentTagCategoryDefaults,
   updateDocumentTagCategory,
@@ -43,8 +42,6 @@ const emit = defineEmits<{
   saved: [category: DocumentTagCategoryDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
-  /** The record is gone: the caller decides where that leaves the user. */
-  deleted: []
   /** The heading for whoever frames this form -- a page's <h1>, a Dialog's header. */
   title: [title: string]
 }>()
@@ -83,10 +80,8 @@ const form = useResourceForm<DocumentTagCategoryDetail>({
   fetchDefaults: fetchDocumentTagCategoryDefaults,
   create: (values) => createDocumentTagCategory(createPayload(values)),
   update: (id, changed) => updateDocumentTagCategory(id, updatePayload(changed)),
-  remove: deleteDocumentTagCategory,
   notFoundMessage: 'This category no longer exists.',
   onSaved: (category, mode) => emit('saved', category, mode),
-  onDeleted: () => emit('deleted'),
 })
 
 const { isNew, data } = form
@@ -101,9 +96,6 @@ const title = computed(() =>
     :form="form"
     :title="title"
     :skeleton="2"
-    delete-permission="totem.documenttagcategory.delete"
-    delete-header="Delete this category?"
-    :delete-message="`“${title}” will be deleted. A category still holding tags cannot be.`"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >

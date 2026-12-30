@@ -21,7 +21,6 @@ import {
 import { fetchWebsiteWidgets } from '@/resources/websiteWidgets'
 import {
   createWebsitePage,
-  deleteWebsitePage,
   fetchWebsitePage,
   fetchWebsitePageDefaults,
   updateWebsitePage,
@@ -48,8 +47,6 @@ const emit = defineEmits<{
   saved: [page: WebsitePageDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
-  /** The record is gone: the caller decides where that leaves the user. */
-  deleted: []
   /** The heading for whoever frames this form -- a page's <h1>, a Dialog's header. */
   title: [title: string]
 }>()
@@ -146,12 +143,6 @@ const form = useResourceForm<WebsitePageDetail>({
   update: (id, changed) => updateWebsitePage(id, updatePayload(changed)),
   notFoundMessage: 'This page no longer exists.',
   onSaved: (page, mode) => emit('saved', page, mode),
-  // A page a menu item points at cannot be removed: that FK is
-  // `on_delete=PROTECT`. The refusal is shown as-is rather than translated:
-  // the backend names the reason better than a generic message would.
-  remove: (id) => deleteWebsitePage(id),
-  onDeleted: () => emit('deleted'),
-  deleteErrorMessage: 'This page could not be deleted.',
 })
 
 const { isNew, data } = form
@@ -231,9 +222,6 @@ const title = computed(() => {
     :form="form"
     :title="title"
     :skeleton="4"
-    delete-permission="totem.websitepage.delete"
-    delete-header="Delete this page?"
-    :delete-message="`“${title}” will be removed from the website.`"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >

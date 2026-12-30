@@ -10,7 +10,6 @@ import FormView from '@/components/form/FormView.vue'
 import { useResourceForm } from '@/composables/useResourceForm'
 import {
   createAccountCategory,
-  deleteAccountCategory,
   fetchAccountCategory,
   fetchAccountCategoryDefaults,
   updateAccountCategory,
@@ -38,8 +37,6 @@ const emit = defineEmits<{
   saved: [category: AccountCategoryDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
-  /** The record is gone: the caller decides where that leaves the user. */
-  deleted: []
   /** The heading for whoever frames this form -- a page's <h1>, a Dialog's header. */
   title: [title: string]
 }>()
@@ -100,9 +97,6 @@ const form = useResourceForm<AccountCategoryDetail>({
   update: (id, changed) => updateAccountCategory(id, updatePayload(changed)),
   notFoundMessage: 'This category no longer exists.',
   onSaved: (category, mode) => emit('saved', category, mode),
-  remove: (id) => deleteAccountCategory(id),
-  onDeleted: () => emit('deleted'),
-  deleteErrorMessage: 'This category could not be deleted.',
 })
 
 const { isNew, data } = form
@@ -117,9 +111,6 @@ const title = computed(() =>
     :form="form"
     :title="title"
     :skeleton="3"
-    delete-permission="totem.accountcategory.delete"
-    delete-header="Delete this category?"
-    :delete-message="`“${title}” will be removed. Its movements are kept, uncategorised.`"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >

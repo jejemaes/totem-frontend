@@ -8,8 +8,10 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { WebsitePageDetail } from '@/resources/websitePages'
 import WebsitePageFormView from '@/views/website/WebsitePageFormView.vue'
+import { WEBSITE_PAGE_SOURCE } from '@/views/website/websitePageSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -46,12 +48,8 @@ function backToList(): void {
       </div>
     </header>
 
-    <WebsitePageFormView
-      :id="id"
-      @saved="onSaved"
-      @cancel="backToList"
-      @deleted="backToList"
-      @title="title = $event"
-    />
+    <RecordEditor :source="WEBSITE_PAGE_SOURCE" @deleted="backToList">
+      <WebsitePageFormView :id="id" @saved="onSaved" @cancel="backToList" @title="title = $event" />
+    </RecordEditor>
   </section>
 </template>

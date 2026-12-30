@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import type { RecordAction } from '@/components/actions/actions'
 import type { FormData } from '@/components/form/context'
 import Field from '@/components/form/fields/Field.vue'
 import type { FieldValue } from '@/components/form/fields/types'
@@ -9,14 +8,12 @@ import { toIsoDate, toNumberOrNull } from '@/components/form/fields/values'
 import FormView from '@/components/form/FormView.vue'
 import { useResourceForm } from '@/composables/useResourceForm'
 import { displayContact, searchContacts, type ContactRef } from '@/resources/contacts'
-import type { ExpenseRef } from '@/resources/expenses'
 import {
   searchApplicableCategories,
   type AccountCategoryRef,
 } from '@/resources/accountCategories'
 import {
   createAccountMovement,
-  deleteAccountMovement,
   fetchAccountMovement,
   fetchAccountMovementDefaults,
   updateAccountMovement,
@@ -54,36 +51,9 @@ const emit = defineEmits<{
   saved: [movement: AccountMovementDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
-  /** The record is gone: the caller decides where that leaves the user. */
-  deleted: []
   /** The heading for whoever frames this form -- a page's <h1>, a Dialog's header. */
   title: [title: string]
-  /** The "View expense" action: whoever frames this form navigates. */
-  'open-expense': [expense: ExpenseRef]
 }>()
-
-/**
- * The record actions beside the form.
- *
- * "View expense" only EMITS: a view never navigates, and a movement form in a
- * Dialog would have nowhere to go anyway. Offered on a movement booked from an
- * expense only -- read from `form.record`, the stored record, like `booked`.
- *
- * `totem.expense.update` rather than `read`: the expense's edit route asks for
- * both, and `read` alone would give a button that only ever lands on the 403.
- */
-const ACTIONS: RecordAction<AccountMovementDetail>[] = [
-  {
-    key: 'open-expense',
-    label: 'View expense',
-    icon: 'pi pi-receipt',
-    permission: 'totem.expense.update',
-    condition: (movement) => movement.origin_type === 'expense' && movement.expense !== null,
-    run: ([movement]) => {
-      if (movement.expense) emit('open-expense', movement.expense)
-    },
-  },
-]
 
 /** `FieldValue` is wider than the payload accepts. */
 function text(value: FieldValue): string | null {
@@ -171,9 +141,6 @@ const form = useResourceForm<AccountMovementDetail>({
   update: (id, changed) => updateAccountMovement(id, updatePayload(changed)),
   notFoundMessage: 'This movement no longer exists.',
   onSaved: (movement, mode) => emit('saved', movement, mode),
-  remove: (id) => deleteAccountMovement(id),
-  onDeleted: () => emit('deleted'),
-  deleteErrorMessage: 'This movement could not be deleted.',
 })
 
 const { isNew, data, record } = form
@@ -193,10 +160,6 @@ const title = computed(() => {
     :form="form"
     :title="title"
     :skeleton="7"
-    :actions="ACTIONS"
-    :delete-permission="booked ? undefined : 'totem.accountmovement.delete'"
-    delete-header="Delete this movement?"
-    :delete-message="`“${title}” will be removed, and the account balance with it.`"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >

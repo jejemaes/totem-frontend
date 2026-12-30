@@ -6,9 +6,12 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import type { RecordAction } from '@/components/actions/actions'
 import { crumbState, type Crumb } from '@/components/breadcrumbs'
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { BudgetDetail } from '@/resources/budgets'
 import BudgetFormView from '@/views/accounting/BudgetFormView.vue'
+import { BUDGET_SOURCE } from '@/views/accounting/budgetSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -67,6 +70,20 @@ function openChart(id: string): void {
 function backToList(): void {
   void router.push(listRoute.value)
 }
+
+/**
+ * Beside the form, after the source's: a NAVIGATION, so the page's to
+ * declare -- the view that used to only emit it knows no route.
+ */
+const ACTIONS: RecordAction<BudgetDetail>[] = [
+  {
+    key: 'chart',
+    label: 'Chart',
+    icon: 'pi pi-chart-bar',
+    permission: 'totem.budget.read',
+    run: ([budget]) => openChart(budget.id),
+  },
+]
 </script>
 
 <template>
@@ -77,14 +94,14 @@ function backToList(): void {
       </div>
     </header>
 
-    <BudgetFormView
-      :id="id"
-      @saved="onSaved"
-      @cancel="backToList"
-      @deleted="backToList"
-      @title="title = $event"
-      @movements="openMovements"
-      @chart="openChart"
-    />
+    <RecordEditor :source="BUDGET_SOURCE" :actions="ACTIONS" @deleted="backToList">
+      <BudgetFormView
+        :id="id"
+        @saved="onSaved"
+        @cancel="backToList"
+        @title="title = $event"
+        @movements="openMovements"
+      />
+    </RecordEditor>
   </section>
 </template>

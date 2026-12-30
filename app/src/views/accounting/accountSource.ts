@@ -54,4 +54,6 @@ export const ACCOUNT_SOURCE = defineRecordSource<AccountRow, AccountFilters>({
   sortable: ACCOUNT_SORTABLE,
   extraFields: ['code', 'name'],
   recordActions: ACTIONS,
+  // The same Delete beside the form: a RecordEditor leaves the record once it is gone.
+  formActions: ACTIONS,
 })

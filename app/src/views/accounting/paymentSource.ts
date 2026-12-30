@@ -1,10 +1,11 @@
 /*
  * What the payment views share: how payments are fetched, filtered and sorted
  * (see records/recordSource.ts). The container above the view draws the
- * filter bar from it. The Delete stays in PaymentListView: it quotes a label
- * the view builds.
+ * filter bar from it, and Delete -- on a draft or a cancelled payment only,
+ * the states the backend lets go of -- for a row and for the form alike.
  */
 
+import { deleteAction } from '@/components/actions/actions'
 import type { FilterFields } from '@/components/filters/filters'
 import { defineRecordSource } from '@/components/records/recordSource'
 import { contactDisplayNames, displayContact, searchContacts } from '@/resources/contacts'
@@ -15,6 +16,8 @@ import {
   searchPaymentMethods,
 } from '@/resources/paymentMethods'
 import {
+  deletePayment,
+  isPaymentDeletable,
   listPayments,
   PAYMENT_DIRECTION_CHOICES,
   PAYMENT_SORTABLE,
@@ -113,10 +116,31 @@ const FILTER_FIELDS: FilterFields = {
   },
 }
 
+/** The label a confirmation quotes: the reference, else the date. */
+export function paymentLabel(payment: Pick<PaymentRow, 'reference' | 'date'>): string {
+  return payment.reference ? `Payment ${payment.reference}` : `The payment of ${payment.date}`
+}
+
+/**
+ * Offered on a deletable state only; a refusal raced in by another tab lands
+ * in the banner, as the backend words it.
+ */
+const DELETE = deleteAction<PaymentRow>({
+  permission: 'totem.payment.delete',
+  condition: (payment) => isPaymentDeletable(payment.state),
+  header: 'Delete this payment?',
+  message: (payment) => `“${paymentLabel(payment)}” will be deleted.`,
+  remove: (payment) => deletePayment(payment.id),
+})
+
 export const PAYMENT_SOURCE = defineRecordSource<PaymentRow, PaymentFilters>({
   fetchPage: listPayments,
   filterFields: FILTER_FIELDS,
   sortField: 'date',
   sortOrder: -1,
   sortable: PAYMENT_SORTABLE,
+  // Read by the Delete whatever the columns: its condition, the label it quotes.
+  extraFields: ['state', 'reference', 'date'],
+  recordActions: [DELETE],
+  formActions: [DELETE],
 })

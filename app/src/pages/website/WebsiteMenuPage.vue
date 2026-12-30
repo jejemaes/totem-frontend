@@ -8,8 +8,10 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { WebsiteMenuDetail } from '@/resources/websiteMenus'
 import WebsiteMenuFormView from '@/views/website/WebsiteMenuFormView.vue'
+import { WEBSITE_MENU_SOURCE } from '@/views/website/websiteMenuSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -46,12 +48,8 @@ function backToList(): void {
       </div>
     </header>
 
-    <WebsiteMenuFormView
-      :id="id"
-      @saved="onSaved"
-      @cancel="backToList"
-      @deleted="backToList"
-      @title="title = $event"
-    />
+    <RecordEditor :source="WEBSITE_MENU_SOURCE" @deleted="backToList">
+      <WebsiteMenuFormView :id="id" @saved="onSaved" @cancel="backToList" @title="title = $event" />
+    </RecordEditor>
   </section>
 </template>

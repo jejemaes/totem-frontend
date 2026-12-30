@@ -6,7 +6,6 @@ import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 import { computed, ref, watch } from 'vue'
 
-import type { RecordAction } from '@/components/actions/actions'
 import type { FormData } from '@/components/form/context'
 import Field from '@/components/form/fields/Field.vue'
 import type { FieldValue } from '@/components/form/fields/types'
@@ -16,7 +15,6 @@ import { useResourceForm } from '@/composables/useResourceForm'
 import { displayAccount, searchAccounts, type AccountRef } from '@/resources/accounts'
 import {
   createBudget,
-  deleteBudget,
   fetchBudget,
   fetchBudgetDefaults,
   updateBudget,
@@ -52,8 +50,6 @@ const emit = defineEmits<{
   saved: [budget: BudgetDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
-  /** The record is gone: the caller decides where that leaves the user. */
-  deleted: []
   /** The heading for whoever frames this form -- a page's <h1>, a Dialog's header. */
   title: [title: string]
   /**
@@ -62,30 +58,7 @@ const emit = defineEmits<{
    * holds the budget's account -- and neither may navigate.
    */
   movements: [accountId: string, categoryId: string]
-  /** The "Chart" action: the same event, and meaning, as BudgetListView's. */
-  chart: [id: string]
 }>()
-
-/**
- * The record actions beside the form.
- *
- * "Chart" only EMITS, like the list's button of the same name: the positions
- * chart is a route of its own, and this view has no router. The same event
- * name and payload as BudgetListView's, so a page handles both alike.
- * `totem.budget.read` is what the chart route requires -- already held by
- * whoever reads this form, but declared so the action stays honest in a
- * Dialog. No `reload`: leaving for the chart stores nothing. Absent on a
- * create by construction: a new budget has no positions to chart.
- */
-const ACTIONS: RecordAction<BudgetDetail>[] = [
-  {
-    key: 'chart',
-    label: 'Chart',
-    icon: 'pi pi-chart-bar',
-    permission: 'totem.budget.read',
-    run: ([budget]) => emit('chart', budget.id),
-  },
-]
 
 /** `FieldValue` is wider than the payload accepts. */
 function text(value: FieldValue): string | null {
@@ -158,9 +131,6 @@ const form = useResourceForm<BudgetDetail>({
   update: (id, changed) => updateBudget(id, updatePayload(changed)),
   notFoundMessage: 'This budget no longer exists.',
   onSaved: (budget, mode) => emit('saved', budget, mode),
-  remove: (id) => deleteBudget(id),
-  onDeleted: () => emit('deleted'),
-  deleteErrorMessage: 'This budget could not be deleted.',
 })
 
 const { isNew, data } = form
@@ -207,10 +177,6 @@ const title = computed(() =>
     :form="form"
     :title="title"
     :skeleton="4"
-    :actions="ACTIONS"
-    delete-permission="totem.budget.delete"
-    delete-header="Delete this budget?"
-    :delete-message="`“${title}” will be removed, with its positions and lines.`"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >

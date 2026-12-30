@@ -6,8 +6,10 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { AccountCategoryDetail } from '@/resources/accountCategories'
 import AccountCategoryFormView from '@/views/accounting/AccountCategoryFormView.vue'
+import { ACCOUNT_CATEGORY_SOURCE } from '@/views/accounting/accountCategorySource'
 
 const route = useRoute()
 const router = useRouter()
@@ -44,12 +46,13 @@ function backToList(): void {
       </div>
     </header>
 
-    <AccountCategoryFormView
-      :id="id"
-      @saved="onSaved"
-      @cancel="backToList"
-      @deleted="backToList"
-      @title="title = $event"
-    />
+    <RecordEditor :source="ACCOUNT_CATEGORY_SOURCE" @deleted="backToList">
+      <AccountCategoryFormView
+        :id="id"
+        @saved="onSaved"
+        @cancel="backToList"
+        @title="title = $event"
+      />
+    </RecordEditor>
   </section>
 </template>

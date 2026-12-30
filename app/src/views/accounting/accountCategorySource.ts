@@ -68,4 +68,6 @@ export const ACCOUNT_CATEGORY_SOURCE = defineRecordSource<
   sortable: ACCOUNT_CATEGORY_SORTABLE,
   extraFields: ['name'],
   recordActions: ACTIONS,
+  // The same Delete beside the form: a RecordEditor leaves the record once it is gone.
+  formActions: ACTIONS,
 })

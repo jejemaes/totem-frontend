@@ -7,7 +7,9 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { DocumentTagCategoryDetail } from '@/resources/documentTagCategories'
+import { DOCUMENT_TAG_CATEGORY_ACTIONS } from '@/views/documents/documentTagCategoryActions'
 import DocumentTagCategoryFormView from '@/views/documents/DocumentTagCategoryFormView.vue'
 
 const route = useRoute()
@@ -46,12 +48,13 @@ function backToList(): void {
       </div>
     </header>
 
-    <DocumentTagCategoryFormView
-      :id="id"
-      @saved="onSaved"
-      @deleted="backToList"
-      @cancel="backToList"
-      @title="title = $event"
-    />
+    <RecordEditor :actions="DOCUMENT_TAG_CATEGORY_ACTIONS" @deleted="backToList">
+      <DocumentTagCategoryFormView
+        :id="id"
+        @saved="onSaved"
+        @cancel="backToList"
+        @title="title = $event"
+      />
+    </RecordEditor>
   </section>
 </template>

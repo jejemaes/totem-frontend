@@ -7,16 +7,22 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import type { RecordAction } from '@/components/actions/actions'
 import { crumbState, type Crumb } from '@/components/breadcrumbs'
+import RecordEditor from '@/containers/RecordEditor.vue'
 import type { AccountMovementDetail } from '@/resources/accountMovements'
 import type { ExpenseRef } from '@/resources/expenses'
 import AccountMovementFormView from '@/views/accounting/AccountMovementFormView.vue'
+import { accountMovementSource } from '@/views/accounting/accountMovementSource'
 
 const route = useRoute()
 const router = useRouter()
 
 const accountId = computed(() => String(route.params.accountId))
 const id = computed(() => (route.params.id ? String(route.params.id) : null))
+
+/** The form's Delete, of a movement of THIS account. */
+const source = computed(() => accountMovementSource(accountId.value))
 const listRoute = computed(() => ({
   name: 'accounting-account-movements',
   params: { accountId: accountId.value },
@@ -59,6 +65,24 @@ function openExpense(expense: ExpenseRef): void {
   })
 }
 
+/**
+ * Beside the form, after the source's: a NAVIGATION, so the page's to
+ * declare -- the view that used to only emit it knows no route. On a movement
+ * an expense booked only.
+ */
+const ACTIONS: RecordAction<AccountMovementDetail>[] = [
+  {
+    key: 'open-expense',
+    label: 'View expense',
+    icon: 'pi pi-receipt',
+    permission: 'totem.expense.update',
+    condition: (movement) => movement.origin_type === 'expense' && movement.expense !== null,
+    run: ([movement]) => {
+      if (movement.expense) openExpense(movement.expense)
+    },
+  },
+]
+
 function backToList(): void {
   void router.push(listRoute.value)
 }
@@ -72,14 +96,14 @@ function backToList(): void {
       </div>
     </header>
 
-    <AccountMovementFormView
-      :id="id"
-      :account-id="accountId"
-      @saved="onSaved"
-      @cancel="backToList"
-      @deleted="backToList"
-      @open-expense="openExpense"
-      @title="title = $event"
-    />
+    <RecordEditor :source="source" :actions="ACTIONS" @deleted="backToList">
+      <AccountMovementFormView
+        :id="id"
+        :account-id="accountId"
+        @saved="onSaved"
+        @cancel="backToList"
+        @title="title = $event"
+      />
+    </RecordEditor>
   </section>
 </template>
