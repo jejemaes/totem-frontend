@@ -7,7 +7,6 @@ import Tabs from 'primevue/tabs'
 import Tag from 'primevue/tag'
 import { computed, ref, watch } from 'vue'
 
-import type { RecordAction } from '@/components/actions/actions'
 import type { FormData } from '@/components/form/context'
 import Field from '@/components/form/fields/Field.vue'
 import type { RelationFetch } from '@/components/form/fields/many2one'
@@ -27,9 +26,7 @@ import { displayAccount, searchAccounts, type AccountRef } from '@/resources/acc
 import { displayContact, searchContacts, type ContactRef } from '@/resources/contacts'
 import type { CurrencyCode } from '@/resources/currencies'
 import {
-  confirmExpenses,
   createExpense,
-  deleteExpense,
   fetchExpense,
   fetchExpenseDefaults,
   EXPENSE_FILE_ACCEPT,
@@ -39,7 +36,6 @@ import {
   EXPENSE_STATUS_BADGES,
   expensePaymentStatusLabel,
   expenseStatusLabel,
-  resetExpenses,
   updateExpense,
   type ExpenseCreatePayload,
   type ExpenseDetail,
@@ -66,10 +62,11 @@ import ExpensePaymentListView from './ExpensePaymentListView.vue'
  *
  * Nothing is `required`: a DRAFT may be incomplete, and the Confirm action is
  * where the backend asks for a name, a date, a supplier, an account and a
- * subtotal -- its refusal names the missing ones in the actions' banner.
- * Confirm (on a draft) and Reset (on a done expense) are record actions: the
- * endpoint answers 204, so `run` reads the expense again and hands it back,
- * and the form re-seeds from it without a skeleton.
+ * subtotal -- its refusal lands on those fields. Confirm (on a draft), Reset
+ * (on a done expense) and Delete are NOT declared here: they are
+ * EXPENSE_SOURCE's `formActions`, drawn by the RecordEditor the page mounts
+ * this form in -- each re-reads the expense, and the form re-seeds from it
+ * without a skeleton.
  *
  * Outside draft, the fields its movement copies are LOCKED by the backend
  * (`ExpenseService.LOCKED_FIELDS`): `locked` makes them readonly here, read
@@ -112,8 +109,6 @@ const emit = defineEmits<{
   saved: [expense: ExpenseDetail, mode: 'create' | 'edit']
   /** Cancel, or "Back" after a failed load: the caller decides where that goes. */
   cancel: []
-  /** The record is gone: the caller decides where that leaves the user. */
-  deleted: []
   /** The heading for whoever frames this form -- a page's <h1>, a Dialog's header. */
   title: [title: string]
 }>()
@@ -268,11 +263,6 @@ const form = useResourceForm<ExpenseDetail>({
   update: (id, changed) => updateExpense(id, updatePayload(changed)),
   notFoundMessage: 'This expense no longer exists.',
   onSaved: (expense, mode) => emit('saved', expense, mode),
-  // Refused while the expense has payments or movements (`PROTECT`). The
-  // refusal is shown as-is: the backend names the reason better.
-  remove: (id) => deleteExpense(id),
-  onDeleted: () => emit('deleted'),
-  deleteErrorMessage: 'This expense could not be deleted.',
 })
 
 const { isNew, data, saving } = form
@@ -309,41 +299,6 @@ const TYPE_CHOICES = [...EXPENSE_TYPE_CHOICES]
 /** The fields a done or cancelled expense refuses to change: see the header. */
 const locked = computed(() => record.value !== null && record.value.status !== 'draft')
 
-/**
- * The status changes. Each answers 204: the expense is read again, and the
- * record `run` resolves is what the form re-seeds from.
- */
-const ACTIONS: RecordAction<ExpenseDetail>[] = [
-  {
-    key: 'confirm',
-    label: 'Confirm',
-    icon: 'pi pi-check',
-    severity: 'success',
-    permission: 'totem.expense.update',
-    condition: (expense) => expense.status === 'draft',
-    run: async ([expense]) => {
-      await confirmExpenses({ id: [expense.id] })
-      return fetchExpense(expense.id)
-    },
-  },
-  {
-    key: 'reset',
-    label: 'Reset to draft',
-    icon: 'pi pi-undo',
-    severity: 'secondary',
-    permission: 'totem.expense.update',
-    condition: (expense) => expense.status === 'done',
-    confirm: {
-      header: 'Reset to draft?',
-      message: 'Its movement is deleted. Refused while it still has payments.',
-    },
-    run: async ([expense]) => {
-      await resetExpenses({ id: [expense.id] })
-      return fetchExpense(expense.id)
-    },
-  },
-]
-
 /** The backend's refusal of the file, or the widget's own. */
 const fileError = computed(() => form.fieldErrors.value.file_content)
 
@@ -361,10 +316,6 @@ const title = computed(() => {
     :form="form"
     :title="title"
     :skeleton="6"
-    :actions="ACTIONS"
-    delete-permission="totem.expense.delete"
-    delete-header="Delete this expense?"
-    :delete-message="`“${title}” will be deleted, with its file.`"
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >

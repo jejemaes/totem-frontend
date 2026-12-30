@@ -14,9 +14,14 @@
  * expense, and it asks for at least one. Offered whatever the statuses picked
  * -- a selection action has no `condition` -- and refused as a whole by the
  * backend when one expense cannot go: the 422 names it in the banner.
+ *
+ * The expense FORM offers them too, through `formActions` -- the same
+ * constants, adapted to one record by `forRecord`, with the condition the
+ * selection cannot have (Confirm on a draft, Reset on a done expense), and
+ * Delete, which a RecordEditor reads as "leave the record".
  */
 
-import { deleteAction, type SelectionEntry } from '@/components/actions/actions'
+import { deleteAction, forRecord, type SelectionAction } from '@/components/actions/actions'
 import type { FilterFields } from '@/components/filters/filters'
 import { defineRecordSource } from '@/components/records/recordSource'
 import {
@@ -29,6 +34,7 @@ import {
   confirmExpenses,
   deleteExpense,
   displayExpense,
+  fetchExpense,
   EXPENSE_PAYMENT_STATUS_CHOICES,
   EXPENSE_SORTABLE,
   EXPENSE_STATUS_CHOICES,
@@ -37,6 +43,7 @@ import {
   listExpenses,
   resetExpenses,
   searchExpenses,
+  type ExpenseDetail,
   type ExpenseFilters,
   type ExpenseRow,
 } from '@/resources/expenses'
@@ -141,28 +148,36 @@ const FILTER_FIELDS: FilterFields = {
 }
 
 /** Both reload: the statuses (and the due amounts) of the page change. */
-const SELECTION_ACTIONS: SelectionEntry<ExpenseFilters>[] = [
-  {
-    key: 'confirm',
-    label: 'Confirm',
-    icon: 'pi pi-check',
-    permission: 'totem.expense.update',
-    reload: true,
-    run: (filter) => confirmExpenses(filter),
+const CONFIRM: SelectionAction<ExpenseFilters> = {
+  key: 'confirm',
+  label: 'Confirm',
+  icon: 'pi pi-check',
+  severity: 'success',
+  permission: 'totem.expense.update',
+  reload: true,
+  run: (filter) => confirmExpenses(filter),
+}
+
+const RESET: SelectionAction<ExpenseFilters> = {
+  key: 'reset',
+  label: 'Reset to draft',
+  icon: 'pi pi-undo',
+  severity: 'secondary',
+  permission: 'totem.expense.update',
+  confirm: {
+    header: 'Reset these expenses to draft?',
+    message: 'Their movements are deleted. Refused while one still has payments.',
   },
-  {
-    key: 'reset',
-    label: 'Reset to draft',
-    icon: 'pi pi-undo',
-    permission: 'totem.expense.update',
-    confirm: {
-      header: 'Reset these expenses to draft?',
-      message: 'Their movements are deleted. Refused while one still has payments.',
-    },
-    reload: true,
-    run: (filter) => resetExpenses(filter),
-  },
-]
+  reload: true,
+  run: (filter) => resetExpenses(filter),
+}
+
+const DELETE = deleteAction<ExpenseRow>({
+  permission: 'totem.expense.delete',
+  header: 'Delete this expense?',
+  message: (expense) => `“${expense.number}” will be deleted, with its file.`,
+  remove: (expense) => deleteExpense(expense.id),
+})
 
 export const EXPENSE_SOURCE = defineRecordSource<ExpenseRow, ExpenseFilters>({
   fetchPage: listExpenses,
@@ -173,13 +188,22 @@ export const EXPENSE_SOURCE = defineRecordSource<ExpenseRow, ExpenseFilters>({
   sortable: EXPENSE_SORTABLE,
   // The delete confirmation quotes the number, ticked as a column or not.
   extraFields: ['number'],
-  recordActions: [
-    deleteAction<ExpenseRow>({
-      permission: 'totem.expense.delete',
-      header: 'Delete this expense?',
-      message: (expense) => `“${expense.number}” will be deleted, with its file.`,
-      remove: (expense) => deleteExpense(expense.id),
+  recordActions: [DELETE],
+  selectionActions: [CONFIRM, RESET],
+  // A bulk route answers 204: each re-reads the expense, the form re-seeds.
+  formActions: [
+    forRecord(CONFIRM, {
+      condition: (expense: ExpenseDetail) => expense.status === 'draft',
+      reread: fetchExpense,
     }),
+    forRecord(RESET, {
+      condition: (expense: ExpenseDetail) => expense.status === 'done',
+      reread: fetchExpense,
+      confirm: {
+        header: 'Reset to draft?',
+        message: 'Its movement is deleted. Refused while it still has payments.',
+      },
+    }),
+    DELETE,
   ],
-  selectionActions: SELECTION_ACTIONS,
 })

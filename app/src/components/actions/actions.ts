@@ -288,12 +288,18 @@ export function deleteAction<R>(options: {
  * - and answering the record READ AGAIN (`reread`): a bulk route answers 204,
  *   and the form re-seeds from what the backend stored, with no skeleton.
  *
- * Its label, icon, severity, permission and confirmation are the bulk
- * action's: one declaration, two places, no copy to drift.
+ * Its label, icon, severity and permission are the bulk action's: one
+ * declaration, two places, no copy to drift. Its confirmation too, unless
+ * `confirm` says it of ONE record -- "Reset these expenses?" over a form
+ * showing one would read wrong.
  */
 export function forRecord<R extends { id: string }, F extends ListFilters>(
   action: SelectionAction<F>,
-  options: { condition?: (record: R) => boolean; reread: (id: string) => Promise<R> },
+  options: {
+    condition?: (record: R) => boolean
+    reread: (id: string) => Promise<R>
+    confirm?: Confirmation
+  },
 ): RecordAction<R> {
   return {
     key: action.key,
@@ -301,7 +307,7 @@ export function forRecord<R extends { id: string }, F extends ListFilters>(
     icon: action.icon,
     severity: action.severity,
     permission: action.permission,
-    confirm: action.confirm,
+    confirm: options.confirm ?? action.confirm,
     condition: options.condition,
     async run([record]: R[]): Promise<R> {
       // Cast: `F` may not declare `id`, but every list route of the backend does.
