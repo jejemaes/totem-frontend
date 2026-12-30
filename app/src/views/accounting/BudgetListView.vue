@@ -91,6 +91,10 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
 
     <Field name="total_practical_amount" widget="monetary" label="Actual" sortable :width="12" />
 
+    <!-- Virtual on the backend, so never sortable: `?ordering=` would be a 422. -->
+    <Field name="uncategorized_movement_count" widget="integer" label="Uncategorized Movements"
+           :width="10" />
+
     <Field name="active" label="Active" sortable :width="10">
       <template #default="{ value }">
         <Tag :value="value ? 'Active' : 'Archived'" :severity="value ? 'success' : 'secondary'" />

@@ -185,6 +185,11 @@ export type AccountDetail = AccountRow & {
   total_debit: Amount
   /** Sum of the positive movements. */
   total_credit: Amount
+  /**
+   * Movements with no category, or another account's: exactly what the
+   * movements' `wrongly_categorized` filter keeps. Computed on read.
+   */
+  uncategorized_movement_count: number
   create_date: string
   update_date: string
 }

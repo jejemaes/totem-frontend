@@ -6,6 +6,7 @@ import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 import { computed, ref, watch } from 'vue'
 
+import { canAll } from '@/auth/permissions'
 import type { FormData } from '@/components/form/context'
 import Field from '@/components/form/fields/Field.vue'
 import type { FieldValue } from '@/components/form/fields/types'
@@ -25,6 +26,7 @@ import {
 import { displayUser, searchUsers, type UserRef } from '@/resources/users'
 
 import BudgetBalanceView from './BudgetBalanceView.vue'
+import UncategorizedMovementsMessage from './UncategorizedMovementsMessage.vue'
 
 /*
  * The budget form, for both creating and editing, and with NO router. The
@@ -58,6 +60,8 @@ const emit = defineEmits<{
    * holds the budget's account -- and neither may navigate.
    */
   movements: [accountId: string, categoryId: string]
+  /** The warning above the form asked for the account's wrongly categorized movements. */
+  uncategorized: [accountId: string]
 }>()
 
 /** `FieldValue` is wider than the payload accepts. */
@@ -73,6 +77,13 @@ function text(value: FieldValue): string | null {
  */
 const account = ref<AccountRef | null>(null)
 const user = ref<UserRef | null>(null)
+
+/**
+ * The budget's own `uncategorized_movement_count`, from the detail response:
+ * the draft has no such key, it has no <Field>. Re-seeded through `onLoaded`
+ * with the rest, which also runs on the record a save answers.
+ */
+const uncategorizedCount = ref(0)
 
 function openMovements(categoryId: string): void {
   // The balance only offers the pencil once the account is known.
@@ -126,6 +137,7 @@ const form = useResourceForm<BudgetDetail>({
   onLoaded: (budget) => {
     account.value = budget?.account ?? null
     user.value = budget?.user ?? null
+    uncategorizedCount.value = budget?.uncategorized_movement_count ?? 0
   },
   create: (values) => createBudget(createPayload(values)),
   update: (id, changed) => updateBudget(id, updatePayload(changed)),
@@ -134,6 +146,19 @@ const form = useResourceForm<BudgetDetail>({
 })
 
 const { isNew, data } = form
+
+/**
+ * Both scopes, as the movements route requires: the link would otherwise lead
+ * to /403. A computed, not a bare `can()`: see ContactListView.
+ */
+const canReadMovements = computed(() =>
+  canAll(['totem.account.read', 'totem.accountmovement.read']),
+)
+
+
+function openUncategorized(): void {
+  if (account.value) emit('uncategorized', account.value.id)
+}
 
 /**
  * The open tab. Balance comes first and is what an edit opens on: a saved
@@ -180,81 +205,91 @@ const title = computed(() =>
     @cancel="emit('cancel')"
     @title="emit('title', $event)"
   >
-    <Field
-      name="name"
-      widget="string"
-      label="Name"
-      required
-      :options="{ maxLength: 255, placeholder: 'Household 2026' }"
-    />
+    <template #messages>
+      <UncategorizedMovementsMessage
+        v-if="!isNew && uncategorizedCount > 0 && canReadMovements && account"
+        :count="uncategorizedCount"
+        @open="openUncategorized"
+      />
+    </template>
 
-    <!-- Read row by row: account | active, then user. -->
-    <FormColumns>
+    <template #default>
       <Field
-        name="account"
-        widget="many2one"
-        label="Account"
-        :required="isNew"
-        :readonly="!isNew"
-        :options="{
-          fetch: searchAccounts,
-          record: account,
-          relationDisplay: displayAccount,
-          permission: 'totem.account.read',
-        }"
-        :help="isNew ? undefined : 'Set at creation, it cannot be changed.'"
+        name="name"
+        widget="string"
+        label="Name"
+        required
+        :options="{ maxLength: 255, placeholder: 'Household 2026' }"
       />
 
-      <Field name="active" widget="boolean" label="Active" required />
+      <!-- Read row by row: account | active, then user. -->
+      <FormColumns>
+        <Field
+          name="account"
+          widget="many2one"
+          label="Account"
+          :required="isNew"
+          :readonly="!isNew"
+          :options="{
+            fetch: searchAccounts,
+            record: account,
+            relationDisplay: displayAccount,
+            permission: 'totem.account.read',
+          }"
+          :help="isNew ? undefined : 'Set at creation, it cannot be changed.'"
+        />
 
-      <Field
-        name="user"
-        widget="many2one"
-        label="User"
-        :options="{
-          fetch: searchUsers,
-          record: user,
-          relationDisplay: displayUser,
-          permission: 'totem.user.read',
-        }"
-        help="The user in charge of the budget."
-      />
-    </FormColumns>
+        <Field name="active" widget="boolean" label="Active" required />
 
-    <Tabs v-model:value="tab" class="budget-form__tabs">
-      <TabList>
-        <Tab v-if="!isNew" value="balance">Balance</Tab>
-        <Tab value="note">Note</Tab>
-        <Tab v-if="!isNew" value="infos">Infos</Tab>
-      </TabList>
-      <TabPanels>
-        <!-- Keyed on the id: the routed page reuses this component when
-             only the param changes, and the balance must follow. -->
-        <TabPanel v-if="!isNew" value="balance">
-          <BudgetBalanceView
-            v-if="balanceSeen && id"
-            :key="id"
-            :budget-id="id"
-            :account-id="account?.id ?? null"
-            @movements="openMovements"
-          />
-        </TabPanel>
+        <Field
+          name="user"
+          widget="many2one"
+          label="User"
+          :options="{
+            fetch: searchUsers,
+            record: user,
+            relationDisplay: displayUser,
+            permission: 'totem.user.read',
+          }"
+          help="The user in charge of the budget."
+        />
+      </FormColumns>
 
-        <TabPanel value="note">
-          <!-- Default options: `allowWidget` stays off, like the
-               backend's HtmlField on this model. -->
-          <Field name="note" widget="html" label="Note" :options="{ rows: 8 }" />
-        </TabPanel>
+      <Tabs v-model:value="tab" class="budget-form__tabs">
+        <TabList>
+          <Tab v-if="!isNew" value="balance">Balance</Tab>
+          <Tab value="note">Note</Tab>
+          <Tab v-if="!isNew" value="infos">Infos</Tab>
+        </TabList>
+        <TabPanels>
+          <!-- Keyed on the id: the routed page reuses this component when
+               only the param changes, and the balance must follow. -->
+          <TabPanel v-if="!isNew" value="balance">
+            <BudgetBalanceView
+              v-if="balanceSeen && id"
+              :key="id"
+              :budget-id="id"
+              :account-id="account?.id ?? null"
+              @movements="openMovements"
+            />
+          </TabPanel>
 
-        <!-- Shown, never sent: neither schema accepts the dates. -->
-        <TabPanel v-if="!isNew" value="infos">
-          <FormColumns>
-            <Field name="create_date" widget="datetime" label="Created on" readonly />
-            <Field name="update_date" widget="datetime" label="Last updated" readonly />
-          </FormColumns>
-        </TabPanel>
-      </TabPanels>
-    </Tabs>
+          <TabPanel value="note">
+            <!-- Default options: `allowWidget` stays off, like the
+                 backend's HtmlField on this model. -->
+            <Field name="note" widget="html" label="Note" :options="{ rows: 8 }" />
+          </TabPanel>
+
+          <!-- Shown, never sent: neither schema accepts the dates. -->
+          <TabPanel v-if="!isNew" value="infos">
+            <FormColumns>
+              <Field name="create_date" widget="datetime" label="Created on" readonly />
+              <Field name="update_date" widget="datetime" label="Last updated" readonly />
+            </FormColumns>
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
+    </template>
   </FormView>
 </template>
 
