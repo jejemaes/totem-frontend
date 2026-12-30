@@ -64,6 +64,14 @@ const { filters, activeFilters } = useRecordFilters<ExpenseFilters>(
 /** Each amount is written in its own row's currency. */
 const MONETARY = { currencyField: 'currency_code' }
 
+/*
+ * Declared once, outside the template: an object literal naming a binding is
+ * rebuilt on every render, and each new one is new props for its <Field> --
+ * which re-registers, and re-renders the list (see AccountMovementListView).
+ */
+const CONTACT = { relationDisplay: displayContact }
+const ACCOUNT = { relationDisplay: displayAccount }
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
@@ -117,7 +125,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       name="contact"
       widget="many2one"
       label="Supplier"
-      :options="{ relationDisplay: displayContact }"
+      :options="CONTACT"
     />
 
     <!-- A monetary column asks for `currency_code` itself, ticked or not. -->
@@ -170,7 +178,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       label="Account"
       :width="16"
       :default-display="false"
-      :options="{ relationDisplay: displayAccount }"
+      :options="ACCOUNT"
     />
 
     <Field

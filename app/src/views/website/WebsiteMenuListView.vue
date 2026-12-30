@@ -44,6 +44,13 @@ const { filters } = useRecordFilters<WebsiteMenuFilters>(
   { syncUrl: props.syncUrl },
 )
 
+/*
+ * Declared once, outside the template: an object literal naming a binding is
+ * rebuilt on every render, and each new one is new props for its <Field> --
+ * which re-registers, and re-renders the list (see AccountMovementListView).
+ */
+const PAGE = { relationDisplay: displayPage }
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
@@ -72,7 +79,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     <!-- Not sortable: the backend orders through `model._meta.get_field()`,
          which a relation would not survive. A page has a `title`, not a
          `name`: without `displayPage` the cell would show its id. -->
-    <Field name="page" widget="many2one" label="Page" :options="{ relationDisplay: displayPage }" />
+    <Field name="page" widget="many2one" label="Page" :options="PAGE" />
 
     <Field name="link" label="Link">
       <template #default="{ value }">

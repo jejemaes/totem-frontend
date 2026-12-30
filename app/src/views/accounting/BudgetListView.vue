@@ -52,6 +52,14 @@ function budget(row: ListRow): BudgetRow {
   return row as BudgetRow
 }
 
+/*
+ * Declared once, outside the template: an object literal naming a binding is
+ * rebuilt on every render, and each new one is new props for its <Field> --
+ * which re-registers, and re-renders the list (see AccountMovementListView).
+ */
+const ACCOUNT = { relationDisplay: displayAccount }
+const USER = { relationDisplay: displayUser }
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
@@ -79,9 +87,9 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     <Field name="name" label="Name" sortable />
 
     <Field name="account" widget="many2one" label="Account"
-           :options="{ relationDisplay: displayAccount }" />
+           :options="ACCOUNT" />
 
-    <Field name="user" widget="many2one" label="User" :options="{ relationDisplay: displayUser }"
+    <Field name="user" widget="many2one" label="User" :options="USER"
            :width="12" />
 
     <Field name="total_planned_amount" label="Planned" sortable align="end" :width="12">

@@ -59,6 +59,13 @@ const { filters } = useRecordFilters<PaymentMethodFilters>(
   { syncUrl: props.syncUrl },
 )
 
+/*
+ * Declared once, outside the template: an object literal naming a binding is
+ * rebuilt on every render, and each new one is new props for its <Field> --
+ * which re-registers, and re-renders the list (see AccountMovementListView).
+ */
+const TYPE_OPTIONS = { choices: [...PAYMENT_METHOD_TYPE_CHOICES] }
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
@@ -97,7 +104,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       label="Type"
       sortable
       :width="15"
-      :options="{ choices: [...PAYMENT_METHOD_TYPE_CHOICES] }"
+      :options="TYPE_OPTIONS"
     />
 
     <!-- Printed by groups of four; empty on a cash method. -->

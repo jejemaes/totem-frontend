@@ -56,6 +56,15 @@ const canUpdate = computed(() => can('totem.accountmovement.update'))
 /** Shared with the chart, read once: a caller showing another account remounts this view. */
 const SOURCE = accountMovementSource(props.accountId)
 
+/*
+ * Declared once, outside the template: an object literal naming a binding is
+ * rebuilt on every render, and each new one is new props for its <Field> --
+ * which re-registers, and re-renders the list. Bounded in a normal render; a
+ * loop ("Maximum recursive updates") under a hot reload of ListView, which
+ * forces every child to update.
+ */
+const CONTACT = { relationDisplay: displayContact }
+
 // The container's set: its bar writes it, this view reads it (its empty block).
 const { filters, activeFilters } = useRecordFilters<AccountMovementFilters>(SOURCE.filterFields, {
   syncUrl: props.syncUrl,
@@ -122,7 +131,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
       widget="many2one"
       label="Contact"
       :width="18"
-      :options="{ relationDisplay: displayContact }"
+      :options="CONTACT"
     />
 
     <Field name="amount" label="Amount" sortable align="end" :width="14">
