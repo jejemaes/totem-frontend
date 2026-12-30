@@ -30,6 +30,7 @@ import {
 } from '@/resources/documents'
 import { displayUser } from '@/resources/users'
 
+import { DOWNLOAD_DOCUMENT } from './documentActions'
 import { DOCUMENT_FILTER_FIELDS } from './documentFilters'
 import { startDocumentDrag } from './documentFolderTree'
 
@@ -76,29 +77,8 @@ function document(record: CardRecord): DocumentRow {
  */
 const USER_OPTIONS = { relationDisplay: displayUser }
 
-/**
- * A click on a throwaway `<a download>`: the URL is signed and same-origin, so
- * the browser saves the file under its name rather than opening it.
- * `window.open` would display a PDF or an image instead, and be blocked as a
- * popup once the menu's click is no longer the current gesture.
- */
-function download(document: DocumentRow): void {
-  if (!document.file) return
-  const link = window.document.createElement('a')
-  link.href = document.file
-  link.download = document.name
-  link.click()
-}
-
-const MENU: RecordAction<DocumentRow>[] = [
-  {
-    key: 'download',
-    label: 'Download',
-    icon: 'pi pi-download',
-    condition: (document) => typeof document.file === 'string' && document.file !== '',
-    run: ([document]) => download(document),
-  },
-]
+/** The same Download as the table's rows: documentActions.ts. */
+const MENU: RecordAction<DocumentRow>[] = [DOWNLOAD_DOCUMENT]
 
 /** The key the menu reads, which no <Field> of the card declares. */
 const EXTRA_FIELDS = ['file']

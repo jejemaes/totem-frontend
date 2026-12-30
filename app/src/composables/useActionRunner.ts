@@ -23,10 +23,11 @@ import { useConfirm } from 'primevue/useconfirm'
 import { onScopeDispose, ref, type Ref } from 'vue'
 
 import { ApiError, NON_FIELD } from '@/api/client'
+import type { Confirmation } from '@/components/actions/actions'
 
 /** Resolves true when the user accepts. Injected by the spec, which has no
     app to provide PrimeVue's confirmation service. */
-export type AskConfirmation = (confirm: { header: string; message: string }) => Promise<boolean>
+export type AskConfirmation = (confirm: Confirmation) => Promise<boolean>
 
 /**
  * What the runner needs of an action: a `RecordAction<R>` (handed `R[]`) or a
@@ -36,7 +37,8 @@ export type AskConfirmation = (confirm: { header: string; message: string }) => 
 export interface RunnableAction<I, R> {
   key: string
   label: string
-  confirm?: { header: string; message: string }
+  /** A function when the question names what the action is handed. */
+  confirm?: Confirmation | ((input: I) => Confirmation)
   run(input: I): Promise<R | void> | R | void
 }
 
@@ -66,14 +68,14 @@ export interface ActionRunner {
 /** PrimeVue's confirm dialog -- mounted once, in AdminLayout -- as a promise. */
 function confirmDialog(): AskConfirmation {
   const confirm = useConfirm()
-  return ({ header, message }) =>
+  return ({ header, message, accept, danger }) =>
     new Promise((resolve) => {
       confirm.require({
         header,
         message,
         icon: 'pi pi-exclamation-triangle',
         rejectProps: { label: 'Cancel', severity: 'secondary', text: true },
-        acceptProps: { label: 'Confirm' },
+        acceptProps: { label: accept ?? 'Confirm', severity: danger ? 'danger' : undefined },
         accept: () => resolve(true),
         reject: () => resolve(false),
         // Escape or the cross: neither accept nor reject would fire, and the
@@ -102,7 +104,9 @@ export function useActionRunner(ask: AskConfirmation = confirmDialog()): ActionR
 
     error.value = null
     fieldErrors.value = {}
-    if (action.confirm && !(await ask(action.confirm))) return { status: 'skipped' }
+    const confirmation =
+      typeof action.confirm === 'function' ? action.confirm(input) : action.confirm
+    if (confirmation && !(await ask(confirmation))) return { status: 'skipped' }
     // Checked again: a second action may have started while the dialog was up.
     if (running.value !== null || disposed) return { status: 'skipped' }
 

@@ -11,7 +11,9 @@
  * the declaration order (see columns.ts).
  *
  * The number is fetched even when its column is unticked (`extra-fields`):
- * the delete confirmation quotes it.
+ * the delete confirmation quotes it. Delete is a record action (`deleteAction`):
+ * an expense with payments or movements is refused by its `PROTECT` foreign
+ * keys, and the backend's message lands in ListView's banner, as-is.
  *
  * The rows are `selectable`: Confirm and Reset to draft run on the selection,
  * the routes taking a filter already -- the picked ids, or on "Select all" the
@@ -22,18 +24,14 @@
  * backend when one expense cannot go: the 422 names it in ListView's banner.
  */
 import Button from 'primevue/button'
-import Message from 'primevue/message'
 import Tag from 'primevue/tag'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import { can } from '@/auth/permissions'
-import type { SelectionEntry } from '@/components/actions/actions'
+import { deleteAction, type RecordAction, type SelectionEntry } from '@/components/actions/actions'
 import type { FilterFields } from '@/components/filters/filters'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
-import DeleteButton from '@/components/list/DeleteButton.vue'
 import Field from '@/components/list/Field.vue'
-import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
 import { useFilter } from '@/composables/useFilter'
 import {
@@ -79,9 +77,8 @@ const emit = defineEmits<{
   loaded: [total: number]
 }>()
 
-/** Computeds, not bare `can()` calls: see ContactListView. */
+/** A computed, not a bare `can()` call: see ContactListView. */
 const canUpdate = computed(() => can('totem.expense.update'))
-const canDelete = computed(() => can('totem.expense.delete'))
 
 /**
  * The filters this screen offers, keyed by the query parameter the API takes.
@@ -188,11 +185,6 @@ const { filters, setFilters, updateFilters, activeFilters } = useFilter<ExpenseF
   { syncUrl: props.syncUrl },
 )
 
-/** A <Field> slot is handed a generic row: remove() wants an expense. */
-function expense(row: ListRow): ExpenseRow {
-  return row as ExpenseRow
-}
-
 /** Each amount is written in its own row's currency. */
 const MONETARY = { currencyField: 'currency_code' }
 
@@ -220,33 +212,21 @@ const SELECTION_ACTIONS: SelectionEntry<ExpenseFilters>[] = [
   },
 ]
 
+const ACTIONS: RecordAction<ExpenseRow>[] = [
+  deleteAction<ExpenseRow>({
+    permission: 'totem.expense.delete',
+    header: 'Delete this expense?',
+    message: (expense) => `“${expense.number}” will be deleted, with its file.`,
+    remove: (expense) => deleteExpense(expense.id),
+  }),
+]
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
-
-const deleteError = ref<string | null>(null)
-
-/**
- * An expense with payments or movements cannot be removed: `PROTECT` foreign
- * keys. The refusal is shown as-is -- the backend names the reason better.
- */
-async function remove(row: ExpenseRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteExpense(row.id)
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This expense could not be deleted.'
-  }
-}
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
 </script>
 
 <template>
-  <Message v-if="deleteError" severity="error" :closable="false" class="page__message">
-    {{ deleteError }}
-  </Message>
-
   <ListView
     ref="list"
     :fetch-page="listExpenses"
@@ -258,6 +238,7 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     :sync-url="syncUrl"
     storage-key="expenses"
     :extra-fields="['number']"
+    :actions="ACTIONS"
     selectable
     :selection-actions="SELECTION_ACTIONS"
     @loaded="emit('loaded', $event)"
@@ -434,12 +415,6 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
         severity="secondary"
         aria-label="Edit"
         @click="emit('open', row.id)"
-      />
-      <DeleteButton
-        v-if="canDelete"
-        label="Delete this expense?"
-        :message="`“${row.number}” will be deleted, with its file.`"
-        @confirm="remove(expense(row))"
       />
     </template>
   </ListView>

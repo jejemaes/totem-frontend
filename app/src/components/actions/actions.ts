@@ -23,6 +23,26 @@
 
 import type { ListFilters } from '@/api/list'
 
+/**
+ * Asked before running, through the app's one confirm dialog. `accept` names
+ * its button ("Delete" rather than "Confirm") and `danger` paints it red: a
+ * destructive action's last click should look like one.
+ */
+export interface Confirmation {
+  header: string
+  message: string
+  accept?: string
+  danger?: boolean
+}
+
+/**
+ * `(records: R[]) => Confirmation`, but read off a METHOD, whose parameters
+ * TypeScript checks bivariantly -- like `condition` and `run`. A plain
+ * function type would make a `RecordAction<ExpenseDetail>` unassignable to
+ * the `ActionEntry<object>` that <FormView> takes.
+ */
+type ConfirmationFor<R> = { bivariant(records: R[]): Confirmation }['bivariant']
+
 /** What every action declares, whatever it is handed. */
 interface ActionBase {
   /** Unique within its list: the busy button, the rendering key. */
@@ -34,8 +54,6 @@ interface ActionBase {
   severity?: 'secondary' | 'success' | 'info' | 'warn' | 'danger' | 'contrast'
   /** The scope it needs; hidden without it. Cosmetic: the backend re-checks. */
   permission?: string
-  /** Asked before running, through the app's one confirm dialog. */
-  confirm?: { header: string; message: string }
   /**
    * The container reloads its records once the run succeeds. OFF by default:
    * an action that opens a Dialog or downloads a file changed nothing, and a
@@ -52,6 +70,11 @@ interface ActionBase {
  * never run on several unless it says `multi`.
  */
 export interface RecordAction<R = Record<string, unknown>> extends ActionBase {
+  /**
+   * Asked before running. A function when the question names the record --
+   * "“EXP/2026/0042” will be deleted" -- handed what `run` will be.
+   */
+  confirm?: Confirmation | ConfirmationFor<R>
   /**
    * Hides the action for a record when false -- its state, a flag. Asked of
    * the STORED record, never of a form's unsaved draft: "Publish" must not
@@ -101,6 +124,8 @@ export type ActionEntry<R = Record<string, unknown>> = RecordAction<R> | ActionS
  * through `reload`.
  */
 export interface SelectionAction<F extends ListFilters = ListFilters> extends ActionBase {
+  /** Static: there is no record to name, only a filter. */
+  confirm?: Confirmation
   run(filter: F): Promise<void> | void
 }
 
@@ -180,4 +205,50 @@ export function visibleButtons<R>(
   return visibleActions(actions, records, can).filter(
     (entry): entry is RecordAction<R> => !isSeparator(entry),
   )
+}
+
+/**
+ * The trash of a list row or a card's "⋮", as a record action: the
+ * confirmation quoting the record, the request, the reload.
+ *
+ * Every list view used to carry its own `remove()` and `deleteError` around a
+ * <DeleteButton> -- the same fifteen lines but for the endpoint and two
+ * sentences, and as many chances to forget the reload or swallow the refusal.
+ * The refusal ("this account still holds movements") now lands in the
+ * container's banner, as-is: the backend names the reason better.
+ *
+ * NOT for a form: <FormView> has its own Delete, which leaves the record
+ * once it is gone -- a reload there would ask for a record that no longer
+ * exists. One record at a time (`multi` off): a bulk delete is a selection
+ * action, sent as a filter to a route made for it.
+ */
+export function deleteAction<R>(options: {
+  /** The request. Its refusal is the banner's. */
+  remove(record: R): Promise<unknown>
+  /** The confirmation's title, a question: "Delete this expense?". */
+  header: string
+  /** What the deletion takes with it, named: "“EXP/0042” will be deleted, with its file." */
+  message(record: R): string
+  permission?: string
+  condition?(record: R): boolean
+}): RecordAction<R> {
+  return {
+    key: 'delete',
+    label: 'Delete',
+    icon: 'pi pi-trash',
+    severity: 'danger',
+    permission: options.permission,
+    condition: options.condition,
+    confirm: ([record]) => ({
+      header: options.header,
+      message: options.message(record),
+      accept: 'Delete',
+      danger: true,
+    }),
+    // The row is gone: the page is fetched again, its count with it.
+    reload: true,
+    async run([record]: R[]): Promise<void> {
+      await options.remove(record)
+    },
+  }
 }
