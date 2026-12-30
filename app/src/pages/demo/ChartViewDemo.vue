@@ -7,15 +7,18 @@
  * ordering, the search filter, null for a sum over nothing -- exercises the
  * whole framework with no backend and no session. The last body is printed
  * under the chart: picking a chip must show up there in the order picked.
+ *
+ * The chart sits in a RecordBrowser, like every routed chart: the filter bar
+ * is the container's, built from a source with no `fetchPage`.
  */
 import { ref } from 'vue'
 
 import { groupByBody, type Group, type GroupPage, type GroupQuery } from '@/api/groupBy'
 import ChartView from '@/components/chart/ChartView.vue'
 import Field from '@/components/chart/Field.vue'
-import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { FilterFields } from '@/components/filters/filters'
-import { useFilter } from '@/composables/useFilter'
+import { defineRecordSource } from '@/components/records/recordSource'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 
 type DemoFilters = { search?: string | null }
 
@@ -64,10 +67,10 @@ const FILTER_FIELDS: FilterFields = {
   search: { type: 'string', label: 'Search', help_text: 'Matches the name.' },
 }
 
-const { filters, setFilters, updateFilters, activeFilters } = useFilter<DemoFilters>(
-  FILTER_FIELDS,
-  { syncUrl: false },
-)
+/** No row type: a chart lists no record. */
+const DEMO_SOURCE = defineRecordSource<{ id: string }, DemoFilters>({
+  filterFields: FILTER_FIELDS,
+})
 
 const lastBody = ref('')
 
@@ -119,47 +122,43 @@ async function fetchGroups(query: GroupQuery<DemoFilters>): Promise<GroupPage> {
 </script>
 
 <template>
-  <ChartView
-    :fetch-groups="fetchGroups"
-    :filters="filters"
-    :default-dimensions="['date_month']"
-    :default-measures="['amount_sum']"
-    storage-key="demo"
-  >
-    <template #header="{ loading, reload }">
-      <MultiRecordFilters
-        :fields="FILTER_FIELDS"
-        :filters="filters"
-        :active-filters="activeFilters"
-        :loading="loading"
-        @apply="setFilters"
-        @patch="updateFilters"
-        @refresh="reload"
-      />
+  <RecordBrowser :source="DEMO_SOURCE" view-type="chart">
+    <template #chart>
+      <ChartView
+        :fetch-groups="fetchGroups"
+        :default-dimensions="['date_month']"
+        :default-measures="['amount_sum']"
+        storage-key="demo"
+      >
+        <Field
+          name="date_month"
+          type="dimension"
+          widget="date"
+          label="Date"
+          :options="{ period: 'month' }"
+          sortable
+        />
+        <Field name="category" type="dimension" widget="many2one" label="Category" sortable />
+        <Field
+          name="direction"
+          type="dimension"
+          widget="selection"
+          label="Direction"
+          :options="{
+            choices: [
+              { value: 'debit', label: 'Debit' },
+              { value: 'credit', label: 'Credit' },
+            ],
+          }"
+        />
+
+        <Field name="amount_sum" type="measure" label="Total of amount" sortable />
+        <Field name="debit_sum" type="measure" label="Total of debits" sortable />
+        <Field name="credit_sum" type="measure" label="Total of credits" sortable />
+        <Field name="count" type="measure" widget="integer" label="Count" sortable />
+      </ChartView>
     </template>
-
-    <Field
-      name="date_month"
-      type="dimension"
-      widget="date"
-      label="Date"
-      :options="{ period: 'month' }"
-      sortable
-    />
-    <Field name="category" type="dimension" widget="many2one" label="Category" sortable />
-    <Field
-      name="direction"
-      type="dimension"
-      widget="selection"
-      label="Direction"
-      :options="{ choices: [{ value: 'debit', label: 'Debit' }, { value: 'credit', label: 'Credit' }] }"
-    />
-
-    <Field name="amount_sum" type="measure" label="Total of amount" sortable />
-    <Field name="debit_sum" type="measure" label="Total of debits" sortable />
-    <Field name="credit_sum" type="measure" label="Total of credits" sortable />
-    <Field name="count" type="measure" widget="integer" label="Count" sortable />
-  </ChartView>
+  </RecordBrowser>
 
   <p class="note">The last request body:</p>
   <pre class="preview">{{ lastBody }}</pre>
