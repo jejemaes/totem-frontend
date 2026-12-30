@@ -45,6 +45,7 @@ import {
   ALL_DOCUMENTS_KEY,
   folderFiltersFor,
   folderPath,
+  folderSteps,
   NO_FOLDER_KEY,
   rootedFolderFilters,
   selectedFolderKey,
@@ -128,7 +129,11 @@ const selection = computed<FileManagerSelection>(() => {
     const path = folderPath(forest.value, key)
     label = path ? path.map((folder) => folder.name).join(' / ') : '…'
   }
-  return { label, uploadFolder: uploadFolderFor(key, rootId) }
+  return {
+    label,
+    uploadFolder: uploadFolderFor(key, rootId),
+    steps: folderSteps(forest.value, key, rootId),
+  }
 })
 
 watch(selection, (next) => emit('selection', next), { immediate: true })

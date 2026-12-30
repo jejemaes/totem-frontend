@@ -23,6 +23,7 @@
  * never an unfiltered list that would leak the rest of the documents.
  */
 
+import type { Crumb } from '@/components/breadcrumbs'
 import { NULL_FILTER_VALUE } from '@/components/filters/filters'
 import type { DocumentFolderTreeNode } from '@/resources/documentFolders'
 
@@ -154,6 +155,69 @@ export interface FileManagerSelection {
   label: string
   /** The folder an upload is filed in; `null` for none. */
   uploadFolder: string | null
+  /** The folder's path from the top, for the caller's breadcrumbs: see folderSteps. */
+  steps: FolderStep[]
+}
+
+/**
+ * One folder of the selected one's path, and the query string that selects
+ * it -- the panel's own filters (`folderFiltersFor`) as the list writes them
+ * in the URL: a list joined by commas, nothing for a blank key.
+ */
+export interface FolderStep {
+  label: string
+  query: Record<string, string>
+}
+
+function folderQuery(key: string, rootId: string | null): Record<string, string> {
+  const query: Record<string, string> = {}
+  for (const [name, value] of Object.entries(folderFiltersFor(key, rootId))) {
+    const joined = items(value).join(',')
+    if (joined) query[name] = joined
+  }
+  return query
+}
+
+/**
+ * The path of the selected node, top first: every folder down to it, or "No
+ * folder" alone. Empty for "All documents", for several folders, and for a
+ * folder the panel has not loaded or no longer holds -- the caller then has
+ * no folder to name, only its list.
+ */
+export function folderSteps(
+  forest: readonly DocumentFolderTreeNode[],
+  key: string | null,
+  rootId: string | null,
+): FolderStep[] {
+  if (key === null || key === ALL_DOCUMENTS_KEY) return []
+  if (key === NO_FOLDER_KEY) return [{ label: 'No folder', query: folderQuery(key, rootId) }]
+  const path = folderPath(forest, key) ?? []
+  return path.map((folder) => ({ label: folder.name, query: folderQuery(folder.id, rootId) }))
+}
+
+/**
+ * The trail a document opened from the list should show to get back:
+ * `Documents / Invoices / 2026`, each step leading to that folder's content.
+ * The list's own step leads to every document; the last one is `current` --
+ * the address as it stands, with its page, sort and search -- since it is
+ * where the user was. No folder to name: the list alone, at `current`, as
+ * every other list's crumb.
+ *
+ * `href` turns a folder's query into an address of the list -- the page's
+ * business, which owns the router and the other keys (`view_type`).
+ */
+export function folderCrumbs(
+  listLabel: string,
+  steps: readonly FolderStep[],
+  href: (query: Record<string, string>) => string,
+  current: string,
+): Crumb[] {
+  if (steps.length === 0) return [{ label: listLabel, to: current }]
+  return [
+    { label: listLabel, to: href({}) },
+    ...steps.slice(0, -1).map((step) => ({ label: step.label, to: href(step.query) })),
+    { label: steps[steps.length - 1].label, to: current },
+  ]
 }
 
 /**

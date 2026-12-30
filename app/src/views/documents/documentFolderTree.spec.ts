@@ -6,8 +6,10 @@ import {
   ALL_DOCUMENTS_KEY,
   documentDragData,
   expandedFolderKeys,
+  folderCrumbs,
   folderFiltersFor,
   folderPath,
+  folderSteps,
   folderTreeNodes,
   moveTargetFor,
   NO_FOLDER_KEY,
@@ -166,5 +168,49 @@ describe('document drag data', () => {
     expect(readDocumentDragData('not json')).toEqual([])
     expect(readDocumentDragData('{"id": "a"}')).toEqual([])
     expect(readDocumentDragData('[1, 2]')).toEqual([])
+  })
+})
+
+describe('folderSteps', () => {
+  it('walks down to the selected folder, each step with the query selecting it', () => {
+    expect(folderSteps(FOREST, 'q1', null)).toEqual([
+      { label: 'Suppliers', query: { folder: 'suppliers' } },
+      { label: 'Invoices', query: { folder: 'invoices' } },
+      { label: 'Q1', query: { folder: 'q1' } },
+    ])
+  })
+
+  it('names "No folder" alone, by its null token', () => {
+    expect(folderSteps(FOREST, NO_FOLDER_KEY, null)).toEqual([
+      { label: 'No folder', query: { folder: 'null' } },
+    ])
+  })
+
+  it('has nothing to name for every document, several folders or an unknown one', () => {
+    expect(folderSteps(FOREST, ALL_DOCUMENTS_KEY, null)).toEqual([])
+    expect(folderSteps(FOREST, null, null)).toEqual([])
+    expect(folderSteps(FOREST, 'gone', null)).toEqual([])
+  })
+})
+
+describe('folderCrumbs', () => {
+  const href = (query: Record<string, string>): string =>
+    '/docs?' + new URLSearchParams({ view_type: 'list', ...query }).toString()
+
+  it('leads each folder back to its content, and the last one to where the user was', () => {
+    const steps = folderSteps(FOREST, 'q1', null)
+    const current = '/docs?view_type=list&folder=q1&page=3'
+    expect(folderCrumbs('Documents', steps, href, current)).toEqual([
+      { label: 'Documents', to: '/docs?view_type=list' },
+      { label: 'Suppliers', to: '/docs?view_type=list&folder=suppliers' },
+      { label: 'Invoices', to: '/docs?view_type=list&folder=invoices' },
+      { label: 'Q1', to: '/docs?view_type=list&folder=q1&page=3' },
+    ])
+  })
+
+  it('is the list alone, where the user was, with no folder to name', () => {
+    expect(folderCrumbs('Documents', [], href, '/docs?search=rent')).toEqual([
+      { label: 'Documents', to: '/docs?search=rent' },
+    ])
   })
 })
