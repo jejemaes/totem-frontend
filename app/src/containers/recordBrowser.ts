@@ -13,18 +13,28 @@ import type { RecordViewHandle } from '@/components/records/context'
  * the container with no view at all, and the refresh button doing nothing.
  * A detach therefore only clears the view it attached.
  */
-export interface ViewSlot {
-  attach(handle: RecordViewHandle): () => void
-  current(): RecordViewHandle | null
+export interface ViewSlot<H = RecordViewHandle> {
+  attach(handle: H): () => void
+  current(): H | null
 }
 
-export function createViewSlot(): ViewSlot {
-  let current: RecordViewHandle | null = null
+/**
+ * `onChange` is told every change, for a container that must REACT to which
+ * view is there (RecordEditor draws its form's actions): the slot itself holds
+ * a plain variable, and stays Vue-free.
+ */
+export function createViewSlot<H = RecordViewHandle>(
+  onChange?: (handle: H | null) => void,
+): ViewSlot<H> {
+  let current: H | null = null
   return {
     attach(handle) {
       current = handle
+      onChange?.(current)
       return () => {
-        if (current === handle) current = null
+        if (current !== handle) return
+        current = null
+        onChange?.(null)
       }
     },
     current: () => current,

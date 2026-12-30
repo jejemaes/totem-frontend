@@ -381,7 +381,9 @@ const actionError = runner.error
 /** A card has no form to re-seed: an answered record means a reload too. */
 async function runAction(action: RecordAction<R>, record: R): Promise<void> {
   const outcome = await runner.execute(action, [record])
-  if (outcome.status === 'done' && (action.reload || outcome.result)) void list.reload()
+  if (outcome.status === 'done' && (action.reload || action.removes || outcome.result)) {
+    void list.reload()
+  }
 }
 
 /** Something checked to act on -- not a picker's value. */

@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   deleteAction,
+  forRecord,
   visibleActions,
   visibleButtons,
   type ActionEntry,
   type Confirmation,
   type RecordAction,
+  type SelectionAction,
 } from './actions'
 
 type Doc = { id: string; state: string }
@@ -104,15 +106,57 @@ describe('deleteAction', () => {
     })
   })
 
-  it('removes the one record, then has its container reload', async () => {
+  it('removes the one record, which is then gone', async () => {
     expect(await del.run([draft])).toBeUndefined()
     expect(remove).toHaveBeenCalledWith(draft)
-    expect(del.reload).toBe(true)
+    expect(del.removes).toBe(true)
   })
 
   it('is offered on one record only, and with its permission', () => {
     expect(visibleButtons([del], [draft], ALL)).toEqual([del])
     expect(visibleButtons([del], [draft, done], ALL)).toEqual([])
     expect(visibleButtons([del], [draft], () => false)).toEqual([])
+  })
+})
+
+describe('forRecord', () => {
+  type Filters = { id?: string[] | null; search?: string | null }
+  const sent: Filters[] = []
+  const confirm: SelectionAction<Filters> = {
+    key: 'confirm',
+    label: 'Confirm',
+    icon: 'pi pi-check',
+    permission: 'totem.doc.update',
+    confirm: { header: 'Confirm?', message: 'They become final.' },
+    run: async (filter) => {
+      sent.push(filter)
+    },
+  }
+  const reread = vi.fn(async (id: string): Promise<Doc> => ({ id, state: 'done' }))
+  const single = forRecord<Doc, Filters>(confirm, {
+    condition: (doc) => doc.state === 'draft',
+    reread,
+  })
+
+  it('keeps what the bulk action says of itself', () => {
+    expect(single).toMatchObject({
+      key: 'confirm',
+      label: 'Confirm',
+      icon: 'pi pi-check',
+      permission: 'totem.doc.update',
+      confirm: { header: 'Confirm?', message: 'They become final.' },
+    })
+  })
+
+  it('is offered by its own condition, on one record only', () => {
+    expect(visibleButtons([single], [draft], ALL)).toEqual([single])
+    expect(visibleButtons([single], [done], ALL)).toEqual([])
+    expect(visibleButtons([single], [draft, draft], ALL)).toEqual([])
+  })
+
+  it('sends the one id as the filter, and answers the record read again', async () => {
+    expect(await single.run([draft])).toEqual({ id: '1', state: 'done' })
+    expect(sent).toEqual([{ id: ['1'] }])
+    expect(reread).toHaveBeenCalledWith('1')
   })
 })
