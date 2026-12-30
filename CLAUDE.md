@@ -54,7 +54,8 @@ app/                  # the Vue project -- package.json lives HERE, not at the r
     resources/    one module per backend endpoint
     router/       index.ts (all routes + the single guard), constants.ts
     containers/   RecordBrowser.vue (filter bar + selection bar above one view), recordBrowser.ts
-    pages/        routed screens: chrome + navigation; contacts/, settings/, website/
+    pages/        routed screens: chrome + navigation; contacts/, settings/, website/;
+                  demo/ (the /form-demo sections: demo screens, in containers, not views)
     views/        reusable list/form views, router-free; same feature folders
 ```
 
@@ -264,51 +265,57 @@ serves create and edit; the difference is only the scopes.
    `<NAME>_LIST_FIELDS` array declared `as const satisfies readonly (keyof XxxRow)[]`, a
    `<NAME>_SORTABLE` list of what the backend accepts in `?ordering=`, a `Filters` type, and a
    three-line `listXxx()` calling `fetchList`.
-2. In `app/src/views/<feature>/XxxListView.vue`: `syncUrl` / `pageSize` props (`syncUrl`
-   defaults to **false**), a `FILTER_FIELDS` dict, then
-   `useFilter<XxxFilters>(FILTER_FIELDS, { syncUrl: props.syncUrl })` — EXPLICITLY, because
-   `useFilter` reads the URL unless told not to, and a list in a modal would pick up the host
-   page's filters — then a `<ListView>` (see *The generic list framework*) given `fetch-page`,
-   `filters`, `sort-field`, `sortable`, `page-size`, `sync-url` and a `storage-key`, with
-   `<MultiRecordFilters>` in its `#header`, an `#empty` block, one `<Field>` per column, the
-   pencil in `#actions` and every other row button as a record action in `:actions` (the trash
-   is `deleteAction(...)`, see *Record actions*). The pencil emits `open`; ListView's `loaded`
-   is re-emitted. Whatever the view reads from a row outside a column (the name a delete
-   confirmation quotes) goes in `extra-fields`, or hiding that column in the cog blanks it.
-3. In `app/src/pages/<feature>/XxxsPage.vue`: the header, the **New** link, and
-   `<XxxListView sync-url @open="..." @loaded="...">`, `open` pushing the edit route with
-   `route.query`.
-4. Three routes in `router/index.ts` with `meta.permissions`, and an entry in `layouts/menu.ts`.
+2. In `app/src/views/<feature>/xxxSource.ts`: `XXX_SOURCE = defineRecordSource(...)` -- the
+   fetch, the `FILTER_FIELDS` dict, the sort, and the record / selection actions that close
+   over nothing (the trash is `deleteAction(...)`, see *Record actions*) with the
+   `extraFields` they read. See *Record sources*.
+3. In `app/src/views/<feature>/XxxListView.vue`: `syncUrl` / `pageSize` props (`syncUrl`
+   defaults to **false**), then
+   `useRecordFilters<XxxFilters>(XXX_SOURCE.filterFields, { syncUrl: props.syncUrl })` —
+   EXPLICITLY, because `useFilter` reads the URL unless told not to, and a list in a modal
+   would pick up the host page's filters — then a `<ListView :source="XXX_SOURCE">` (see *The
+   generic list framework*) given `filters`, `page-size`, `sync-url` and a `storage-key`, with
+   an `#empty` block, one `<Field>` per column, and the pencil in `#actions` (a row action
+   closing over the view -- an `emit` -- goes in `:actions`). No filter bar: the container
+   draws it. The pencil emits `open`; ListView's `loaded` is re-emitted. Whatever the view
+   reads from a row outside a column goes in `extra-fields`, or hiding that column in the cog
+   blanks it.
+4. In `app/src/pages/<feature>/XxxsPage.vue`: the header, the **New** link, and
+   `<RecordBrowser :source="XXX_SOURCE" view-type="list" sync-url search-placeholder="…">`
+   holding `<XxxListView @open="..." @loaded="...">` in its `#list` slot, `open` pushing the
+   edit route with `route.query`.
+5. Three routes in `router/index.ts` with `meta.permissions`, and an entry in `layouts/menu.ts`.
 
-Copy `views/contacts/ContactTagListView.vue` + `pages/contacts/ContactTagsPage.vue` — the smallest
-complete example. Wrap permission checks in a `computed`, never a bare `can()` in the template:
+Copy `views/contacts/contactTagSource.ts` + `ContactTagListView.vue` +
+`pages/contacts/ContactTagsPage.vue` — the smallest complete example. Wrap permission checks in a `computed`, never a bare `can()` in the template:
 `can()` instantiates the store on every evaluation.
 
 ### Record sources
 
-A resource drawn by more than one view -- a table and cards, later a container's filter bar or a
-picker in a Dialog -- declares what those views share ONCE, in `views/<feature>/xxxSource.ts`:
-`XXX_SOURCE = defineRecordSource<XxxRow, XxxFilters>({ fetchPage, filterFields, sortField,
-sortOrder, sortable, extraFields, recordActions, selectionActions })`
-(`components/records/recordSource.ts`). `<ListView :source>` and `<CardView :source>` read it in
-place of `fetch-page`, `sort-*`, `sortable`, `extra-fields`, `actions` / `menu` and
-`selection-actions`; the view still creates its filter STATE with
-`useFilter(XXX_SOURCE.filterFields, ...)` and passes `filters`. `resolveSource` merges them once,
+Every listed resource declares what its views and its container share ONCE, in
+`views/<feature>/xxxSource.ts`: `XXX_SOURCE = defineRecordSource<XxxRow, XxxFilters>({
+fetchPage, filterFields, searchKey, domain, sortField, sortOrder, sortable, extraFields,
+recordActions, selectionActions })` (`components/records/recordSource.ts`). `<ListView :source>`
+and `<CardView :source>` read it in place of `fetch-page`, `sort-*`, `sortable`, `extra-fields`
+and `actions` / `menu`; the container reads `filterFields`, `searchKey`, `domain` and
+`selectionActions`. `fetchPage` is absent on a chart-only screen (`budgetPositionSource.ts`).
+`domain` lives here, not on the view and the container both: two copies of it are a "Select
+all" acting beyond the list. A source depending on a record is a function
+(`accountMovementSource(accountId)`), and the container reading it is keyed on that record. `resolveSource` merges them once,
 at setup: a prop given beside the source WINS (`null` counting as unsaid), except
 `extraFields`, MERGED -- the source's are what its actions read, the view's what its slots read.
 Not in a source: the page size (cards and rows page differently), the columns and slots, and a
 chart's `fetch-groups`. Copy `views/documents/documentSource.ts` (two views) or
-`views/accounting/expenseSource.ts` (selection actions); a resource with one view may still pass
-the props directly.
+`views/accounting/expenseSource.ts` (selection actions). A list mounted alone (in a form, in a
+Dialog) may still pass the props directly.
 
 **Under a container**, a view injects `RECORD_BROWSER` (optional: none, and it runs on its props
 as before). The container owns the filter set (`filter`), `syncUrl`, `mode`, the checked ids
 (`selection`) and `allSelected` -- they outlive the view, swapped on a switch -- and its word wins
 over the view's props (`bindRecordView`). The view reports `setLoading`, `setTotal` (records, so
 never from a chart) and lends its `reload` through `attach`, in `onMounted`, detached with its
-scope: on a switch the next view mounts before the old one is gone. It then draws NEITHER bar:
-`#header` is ignored and the selection bar is the container's. It still clears the selection
-when its request filters change. provide/inject rather than slot props: the page writes the
+scope: on a switch the next view mounts before the old one is gone. It still clears the
+selection when its request filters change. provide/inject rather than slot props: the page writes the
 slot's content, and a parent gets no ref on it. A view reads its filters through
 `useRecordFilters(fields, { syncUrl })` -- the container's set under one, its own `useFilter`
 otherwise -- so its `#empty` quotes the search the container's bar holds.
@@ -319,12 +326,19 @@ the selection bar and the `source.selectionActions` in its place while anything 
 the refused action in its banner, and `defineExpose({ reload })` for the page (after an
 upload). A switch of `view-type` empties the selection; `useViewType` drops the page. The page
 still listens on the view it puts in each slot (`@open`, `@loaded`): it writes that content.
-`ExpensesPage` (one slot) and `UsersPage` (list and cards) are the models. A view mounted
-without a container still draws its own bars -- the fallback goes once every list has moved.
+`ExpensesPage` (one slot), `UsersPage` (list and cards) and `AccountMovementsPage` (list and
+chart, keyed on the account) are the models. `mode="selection"` makes it a picker
+(`v-model:selection` a value, no selection bar, never the URL); `filter` hands it a set its
+caller owns (`containers/DocumentFileManager.vue`, whose folder panel writes invisible keys).
+
+**A view draws NO bar.** `ListView`, `CardView` and `ChartView` have no `#header` slot and no
+selection bar: both bars are the container's. A view mounted alone is a view without bars, and
+bulk actions need a container. Hence a `selectable` view handed a non-empty selection outside
+`selection` mode shows the container's bar with nothing to uncheck: do not.
 
 ### The filter bar
 
-`components/filters/MultiRecordFilters.vue` is the `#header` of every list: a search box, a **Filters**
+`components/filters/MultiRecordFilters.vue` is drawn by `RecordBrowser` above every list: a search box, a **Filters**
 button badged with the number of active filters, and a refresh button. The button opens a dialog
 holding an ordinary `<Form>` with one `<Field>` per declared filter — which is the whole point of
 `FilterType` being a **subset of `Widget`**: a filter form needed nothing added to the form
@@ -374,9 +388,9 @@ built in `filterWidgetOptions`, so no widget knows about them. Not for a to-many
 **Invisible filters** (`invisible: true`) are set by a control OUTSIDE the bar -- the folder panel
 of the file manager writes `folder` / `folder_tree`. Still declared, so the list owns them in the
 URL; but absent from the dialog and the badge, and left alone by its Apply and Clear
-(`keptFilterValues`, and `setFilters` skips one it is not handed). A view whose filter set is
-written by its caller takes it as a `filter` prop (`DocumentFileManagerView` creates it and hands
-it to the mounted `DocumentCardView` / `DocumentListView`), rather than a per-key prop.
+(`keptFilterValues`, and `setFilters` skips one it is not handed). A container whose filter set
+is written by its caller takes it as a `filter` prop (`DocumentFileManager` creates it and hands
+it to its `RecordBrowser`), rather than a per-key prop.
 
 The conversions live in `components/filters/filters.ts`, Vue-free and with a spec, for the same reason
 `fields/values.ts` does.
@@ -495,22 +509,22 @@ record.
 - An action whose work is a Dialog only EMITS, and the page framing the view opens the Dialog:
   `UserFormView`'s "Change password" (`@change-password` on `UserPage`) is the model.
 
-**Selection actions** are the other kind: `SelectionAction`, the cog of the bar a `selectable`
-`<ListView>` / `<CardView>` draws IN PLACE OF its `#header` (the filter bar) while anything is
-checked -- `components/actions/SelectionBar.vue`: a counter whose ✕ clears the selection, a
-"Select all N" taking the WHOLE query (not the pages seen), and the cog. Passed as
-`:selection-actions` (`SelectionEntry<F>[]`, separators allowed). Its `run` is handed a FILTER of
+**Selection actions** are the other kind: `SelectionAction`, the cog of the bar `RecordBrowser`
+draws IN PLACE OF its filter bar while anything is checked in a `selectable` view --
+`components/actions/SelectionBar.vue`: a counter whose ✕ clears the selection, a "Select all N"
+taking the WHOLE query (not the pages seen), and the cog. Declared as the source's
+`selectionActions` (`SelectionEntry<F>[]`, separators allowed). Its `run` is handed a FILTER of
 the list's own type `F`, never records: the records of a page never shown were never loaded. The
 filter is built by `selectionFilter` (`actions/selectionBar.ts`) from the list's criteria: its
 `domain` ALWAYS, then either the picked ids (`{ ...domain, id: [...] }`) or, on "Select all",
 `requestFilters()` -- exactly what the list's requests carry: domain, search, Filters dialog,
 whether typed or restored from the URL. Hence no `condition` (the backend refuses the set, the
-422 lands in the view's banner) and no answered record; `permission`, `confirm` and `reload` as
+422 lands in the container's banner) and no answered record; `permission`, `confirm` and `reload` as
 above. The filter is what the backend's bulk routes take (`POST /expenses/confirm/` reads
 `ExpenseFilterSchema`): send it through `bodyFilters`. Those routes refuse an EMPTY filter (it
 would be every record), so an unfiltered "Select all" gets a 422 by design. The selection is
-cleared after a successful run, and whenever the request filters change under it (a Back). The menu's `<Menu>` lives in the view, never in the
-bar: in a `<ListView>` the bar sits in the DataTable's `#header`, remounted on every render.
+cleared after a successful run, whenever the request filters change under it (a Back), and on a
+switch of view. The menu's `<Menu>` lives in the container, never in the bar.
 
 ### Previous / next on a form opened from a list
 
@@ -632,9 +646,7 @@ teach `<Form>` about layout.
 `/form-demo` also runs it against an in-memory store, with no backend and no session.
 
 ```vue
-<ListView :fetch-page="listContacts" :filters="filters" sort-field="last_name"
-          :sortable="CONTACT_SORTABLE" storage-key="contacts" :sync-url="syncUrl">
-  <template #header="{ loading, reload }"><MultiRecordFilters ... /></template>
+<ListView :source="CONTACT_SOURCE" :filters="filters" storage-key="contacts" :sync-url="syncUrl">
   <Field name="email" label="Email" sortable :width="30" />
   <Field name="tags" widget="many2many_tags" label="Tags" :default-display="false" />
   <Field name="last_name" label="Name" :fields="['first_name', 'last_name']" sortable>
@@ -691,8 +703,8 @@ teach `<Form>` about layout.
   it is missing from a "Select all", which then acts beyond the list. A closure is still right
   for a PATH segment (`listBudgetLines(props.budgetId, …)`).
 - `selectable` adds the same checkbox column to a list still in display mode (`syncUrl` kept):
-  while a row is checked, the selection bar replaces the `#header` and runs the
-  `selection-actions` -- see *Record actions*. OFF by default.
+  while a row is checked, the CONTAINER's selection bar replaces its filter bar and runs the
+  source's `selectionActions` -- see *Record actions*. OFF by default.
 
 A cell is not a form widget: it edits nothing and gets the whole row, hence its own registry.
 `Cell.vue` owns the skeleton and the emptiness check (`isBlankCell` -- `false` and `0` are
@@ -704,13 +716,11 @@ reusable specific one goes in `list/widgets/` (none yet, the folder does not exi
 `components/card/` draws the same server-side records as `<ListView>` as a grid of PrimeVue
 `<Card>`s, under a `primevue/paginator`. Same props (`fetch-page`, `filters`, `sort-field`,
 `page-size` -- 12 by default --, `paginator`, `sync-url`, `mode`, `v-model:selection`,
-`extra-fields`), the same `#header` for `<MultiRecordFilters>`, the same `loaded` and
-`selection-rows`. The card's slots are `#cover` (PrimeVue's `header`), `#title`, `#subtitle`,
+`extra-fields`, `source`), no bar of its own either, the same `loaded` and `selection-rows`. The card's slots are `#cover` (PrimeVue's `header`), `#title`, `#subtitle`,
 `#content`, `#footer`, each handed `{ data }`.
 
 ```vue
-<CardView :fetch-page="listDocs" :filters="filters" :menu="MENU" :extra-fields="['state']"
-          @click="open">
+<CardView :source="DOC_SOURCE" :filters="filters" :extra-fields="['state']" @click="open">
   <template #title><Field name="name" /></template>
   <template #content><Field name="summary" widget="text" :options="{ truncate: 200 }" /></template>
   <template #footer="{ data }">
@@ -730,7 +740,7 @@ reusable specific one goes in `list/widgets/` (none yet, the folder does not exi
 - **The checkbox and the "⋮" sit over the cover** when the view gives a `#cover`, around the
   title otherwise -- one `CardControls.vue` drawn in either spot. The checkbox is drawn in
   `mode="selection"` (a click toggles the card) and on a `selectable` grid (a click still opens
-  it, and the selection bar replaces the `#header` -- see *Record actions*).
+  it, and the container's selection bar replaces its filter bar -- see *Record actions*).
 - **`menu`** is an `ActionEntry[]` -- record actions, see *Record actions* -- plus
   `{ separator: true }`: one popup `<Menu>` for every card, built per record by `cardMenuItems`
   over `visibleActions`, which also drops orphaned separators. A card whose entries are all
@@ -752,7 +762,6 @@ reusable specific one goes in `list/widgets/` (none yet, the folder does not exi
 <ChartView :fetch-groups="fetchGroups" :filters="filters" :default-dimensions="['date_month']"
            :default-measures="['amount_sum']" default-type="bar" storage-key="account-movements"
            :sync-url="syncUrl">
-  <template #header="{ loading, reload }"><MultiRecordFilters ... /></template>
   <Field name="date_month" type="dimension" widget="date" :options="{ period: 'month' }" sortable />
   <Field name="amount_sum" type="measure" label="Balance" sortable />
 </ChartView>
@@ -767,7 +776,8 @@ reusable specific one goes in `list/widgets/` (none yet, the folder does not exi
   not picked would each be a 422.
 - **`?view_type=list|chart` is owned by the PAGE**, through the router-free `ViewSwitcher`, and
   the view is mounted with `v-if` from the route. Both views of a resource share ONE filter
-  declaration (`views/accounting/accountMovementFilters.ts`), so a switch keeps the filters.
+  source (`views/accounting/accountMovementSource.ts`) under one `RecordBrowser`, so a switch
+  keeps the filters and the bar.
 - `useResourceGroups` writes only the filter keys to the URL and preserves the rest (`view_type`,
   the list's `page`). It exposes `shown`, the selection the groups answer: labels are built from
   it, not from the dropdowns, which run ahead while a request is in flight.
@@ -898,7 +908,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | `MonetaryField` / `MonetaryCell` | `resources/currencies.ts` |
 | `ChartView.vue`                | `chart/prefs.ts`, `chart/series.ts`, `chart/fields/labels.ts`, `api/groupBy.ts` |
 | `ViewSwitcher.vue`             | `viewSwitcher.ts`       |
-| `DocumentFileManagerView.vue`, `DocumentFolderTreeView.vue` | `views/documents/documentFolderTree.ts` |
+| `DocumentFileManager.vue`, `DocumentFolderTreeView.vue` | `views/documents/documentFolderTree.ts` |
 | `RecordPager.vue`              | `recordSet.ts`          |
 | `Breadcrumbs.vue`              | `breadcrumbs.ts`        |
 | `CardView.vue`                 | `card/cardView.ts`      |
@@ -1001,4 +1011,5 @@ From `README.md`'s "Prochaines étapes", plus the follow-up of the pages/views s
 3. Views in a modal: the first consumers exist -- `BudgetBalanceView` opens
    `BudgetLineListView` and `BudgetPositionFormView` in a `Dialog`, and `BudgetLineListView` opens
    `BudgetLineFormView` in its own, each remounted per open through a `:key` (copy that). Row selection across pages now exists in `ListView`
-   (`mode="selection"`); still open: a many2many field opening it in a Dialog.
+   (`mode="selection"`), and `RecordBrowser mode="selection"` is the picker around it (filter bar,
+   `v-model:selection`, no URL); still open: a many2many field opening it in a Dialog.

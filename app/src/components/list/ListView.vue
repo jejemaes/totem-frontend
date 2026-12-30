@@ -14,11 +14,8 @@
  * - a SELECTION mode, checkboxes kept across pages, whose ids come back
  *   through `v-model:selection` -- the building block of a many-to-many picker
  *   in a Dialog;
- * - `selectable`: the same checkboxes on a list still in display mode. While
- *   any row is checked, the `#header` (the filter bar) gives way to a
- *   <SelectionBar>: a counter that clears the selection, "Select all" taking
- *   the whole query, and a cog running the `selection-actions` on it -- see
- *   actions/actions.ts;
+ * - `selectable`: the same checkboxes on a list still in display mode, whose
+ *   ids go to the container above -- its selection bar acts on them;
  * - ROW ACTIONS, the `actions` prop: the same `RecordAction` declarations as a
  *   card's "⋮" or a form's button column, drawn as icon buttons at the end of
  *   each row, run through useActionRunner -- the confirmation, the busy
@@ -28,15 +25,17 @@
  * Like every view, it knows no route and no resource: `fetchPage` and
  * `resequence` are callbacks, so the layering rule holds and a Dialog can
  * mount it as is. A `source` (records/recordSource.ts) hands it the fetch,
- * the sort, the extra fields and both kinds of actions in one prop; a prop
- * given beside it wins. Under a container (RECORD_BROWSER, records/context.ts)
- * the filters, the URL, the mode and the selection are the container's, and
- * so are both bars: `#header` is then ignored.
+ * the sort, the extra fields and the row actions in one prop; a prop given
+ * beside it wins. Under a container (RECORD_BROWSER, records/context.ts) the
+ * filters, the URL, the mode and the selection are the container's.
+ *
+ * It draws NO bar, filter or selection: those are the container's
+ * (containers/RecordBrowser.vue). A list mounted alone -- in a form, in a
+ * Dialog -- is a list without bars; bulk actions need a container.
  */
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
-import Menu from 'primevue/menu'
 import Message from 'primevue/message'
 import Tooltip from 'primevue/tooltip'
 import {
@@ -58,15 +57,7 @@ import {
   visibleButtons,
   type ActionEntry,
   type RecordAction,
-  type SelectionAction,
-  type SelectionEntry,
 } from '@/components/actions/actions'
-import SelectionBar from '@/components/actions/SelectionBar.vue'
-import {
-  selectionFilter,
-  selectionMenuItems,
-  type SelectionState,
-} from '@/components/actions/selectionBar'
 import {
   bindRecordView,
   RECORD_BROWSER,
@@ -136,11 +127,10 @@ const props = withDefaults(
     syncUrl?: boolean
     mode?: 'display' | 'selection'
     /**
-     * A checkbox at the start of each row in display mode, and the selection
-     * bar over the table while any is checked. OFF by default: a list with
-     * nothing to do with a selection must not offer one. Ignored in selection
-     * mode, which has its checkboxes already and whose selection is a VALUE,
-     * not something to act on.
+     * A checkbox at the start of each row in display mode, for the selection
+     * bar of the container above. OFF by default: a list with nothing to do
+     * with a selection must not offer one. Ignored in selection mode, which
+     * has its checkboxes already and whose selection is a VALUE.
      */
     selectable?: boolean
     /**
@@ -148,8 +138,6 @@ const props = withDefaults(
      * time, so a `multi` action is offered here too. Display mode only.
      */
     actions?: readonly ActionEntry<R>[]
-    /** The cog of the selection bar: what can be run on the selected rows. */
-    selectionActions?: readonly SelectionEntry<F>[]
     /** The selected ids: selection mode, or `selectable`. */
     selection?: readonly (string | number)[]
     /** Where the column choice is kept. Absent: not kept at all. */
@@ -199,7 +187,6 @@ const props = withDefaults(
     mode: 'display',
     selectable: false,
     actions: undefined,
-    selectionActions: undefined,
     selection: () => [],
     storageKey: undefined,
     resequence: undefined,
@@ -222,9 +209,6 @@ const emit = defineEmits<{
 defineSlots<{
   /** The <Field> declarations. */
   default?(): unknown
-  /** Above the table: the filter bar, typically. Replaced by the selection
-      bar while a `selectable` list has a selection. */
-  header?(scope: { loading: boolean; reload: () => Promise<void> }): unknown
   /** The buttons of a row, in the last column. Display mode only. */
   actions?(scope: { row: R }): unknown
   empty?(): unknown
@@ -316,7 +300,6 @@ const settings = resolveSource(props.source, {
   sortable: props.sortable,
   extraFields: props.extraFields,
   recordActions: props.actions,
-  selectionActions: props.selectionActions,
 })
 
 const orderable = computed(() => Boolean(props.resequence) && binding.mode === 'display')
@@ -471,11 +454,6 @@ usePublishedRecordSet(binding.syncUrl, () =>
  */
 const allSelected = browser?.allSelected ?? ref(false)
 
-const selectionState = computed<SelectionState>(() => ({
-  all: allSelected.value,
-  ids: selectedIds(selected.value),
-}))
-
 const pageSelected = computed<R[]>(() =>
   allSelected.value ? rows.value : pageSelection(selected.value, rows.value),
 )
@@ -506,14 +484,6 @@ function clearSelection(): void {
   setSelected(new Map())
 }
 
-/** `v-model:selection` then reads `[]`: it carries picked ids, and there are none. */
-function selectAll(): void {
-  allSelected.value = true
-  setSelected(new Map())
-}
-
-// ----------------------------------------------------------- selection bar
-
 /** Something checked to act on -- not a picker's value. */
 const selectionActive = computed(
   () =>
@@ -522,13 +492,9 @@ const selectionActive = computed(
     (allSelected.value || selected.value.size > 0),
 )
 
-/** The bar replaces the header from the first checked row to the last --
-    unless a container draws it. */
-const barShown = computed(() => selectionActive.value && binding.ownsBars)
-
 /**
- * A selection belongs to the query it was made in. The bar hides the filters,
- * but the URL can still change them (Back), and so can the domain: "all" would
+ * A selection belongs to the query it was made in. The container's bar hides
+ * the filters, but the URL can still change them (Back), and so can the domain: "all" would
  * then mean other records than the counter says, and picked rows would act
  * outside what is shown. Not in selection mode, whose selection is a VALUE the
  * user builds across searches.
@@ -540,33 +506,10 @@ watch(
   },
 )
 
+/** The row actions' runner: the confirmation, the busy button, the refusal. */
 const runner = useActionRunner()
 const actionError = runner.error
 const running = runner.running
-
-/**
- * On the WHOLE selection -- other pages included, or the whole query on "all":
- * the counter said that many.
- * Cleared once the run succeeds -- the set has been acted on, and its ids may
- * no longer exist (a delete) or match what the user picked them for.
- */
-async function runSelectionAction(action: SelectionAction<F>): Promise<void> {
-  const filter = selectionFilter(selectionState.value, list.requestFilters(), binding.domain)
-  const outcome = await runner.execute(action, filter)
-  if (outcome.status !== 'done') return
-  clearSelection()
-  if (action.reload) void list.reload()
-}
-
-/** Outside the DataTable, like the ColumnMenu: the bar is in its `#header`,
-    remounted on every table render, and would close a Menu of its own. */
-const selectionMenu = ref<InstanceType<typeof Menu> | null>(null)
-
-const selectionItems = computed(() =>
-  selectionMenuItems(settings.selectionActions, can, running.value !== null, (action) => {
-    void runSelectionAction(action)
-  }),
-)
 
 // -------------------------------------------------------------- row actions
 
@@ -637,8 +580,7 @@ defineExpose({ reload: list.reload, reset: list.reset })
 
     <Message v-if="reorderError" severity="error" :closable="false">{{ reorderError }}</Message>
 
-    <!-- A refused action, on a row or the selection: closable, the rows behind
-         it are still valid. -->
+    <!-- A refused row action: closable, the rows behind it are still valid. -->
     <Message v-if="actionError" severity="error" closable @close="actionError = null">
       {{ actionError }}
     </Message>
@@ -666,19 +608,6 @@ defineExpose({ reload: list.reload, reset: list.reset })
       @sort="list.onSort"
       @row-reorder="onRowReorder"
     >
-      <template v-if="($slots.header && binding.ownsBars) || barShown" #header>
-        <SelectionBar
-          v-if="barShown"
-          :selection="selectionState"
-          :total="total"
-          :actions="selectionItems.length > 0"
-          :busy="running !== null"
-          @clear="clearSelection"
-          @select-all="selectAll"
-          @menu="selectionMenu?.toggle($event)"
-        />
-        <slot v-else name="header" :loading="loading" :reload="list.reload" />
-      </template>
 
       <template #empty>
         <slot name="empty">
@@ -779,7 +708,6 @@ defineExpose({ reload: list.reload, reset: list.reset })
       @reset="savePrefs(null)"
     />
 
-    <Menu v-if="selectable" ref="selectionMenu" :model="selectionItems" popup />
   </div>
 </template>
 

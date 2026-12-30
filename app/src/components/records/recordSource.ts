@@ -57,7 +57,7 @@ export interface RecordSource<R extends ListRow, F extends ListFilters> {
   extraFields?: readonly string[]
   /** A table row's buttons, a card's "⋮": see actions.ts. */
   recordActions?: readonly ActionEntry<R>[]
-  /** The cog of the selection bar, on a `selectable` view. */
+  /** The cog of the container's selection bar, over a `selectable` view. */
   selectionActions?: readonly SelectionEntry<F>[]
 }
 
@@ -70,7 +70,7 @@ export function defineRecordSource<R extends ListRow, F extends ListFilters>(
 
 /** What a view was handed outside its source: every key optional. */
 export type ExplicitSettings<R extends ListRow, F extends ListFilters> = Partial<
-  Omit<RecordSource<R, F>, 'filterFields' | 'domain' | 'searchKey'>
+  Omit<RecordSource<R, F>, 'filterFields' | 'domain' | 'searchKey' | 'selectionActions'>
 >
 
 /** What a view runs on once its source and its own props are merged. */
@@ -81,7 +81,6 @@ export interface SourceSettings<R extends ListRow, F extends ListFilters> {
   sortable: readonly string[] | undefined
   extraFields: readonly string[]
   recordActions: readonly ActionEntry<R>[]
-  selectionActions: readonly SelectionEntry<F>[]
 }
 
 /**
@@ -109,6 +108,5 @@ export function resolveSource<R extends ListRow, F extends ListFilters>(
     sortable: explicit.sortable ?? source?.sortable,
     extraFields: [...new Set([...(source?.extraFields ?? []), ...(explicit.extraFields ?? [])])],
     recordActions: explicit.recordActions ?? source?.recordActions ?? [],
-    selectionActions: explicit.selectionActions ?? source?.selectionActions ?? [],
   }
 }
