@@ -4,10 +4,12 @@
  * selected folder on the right -- as cards or as a table, whichever the caller
  * says (`viewType`: the page owns `?view_type=`, as on every switchable page).
  *
- * Router-free like every view. The selected folder is NOT state of its own: it
- * is the two INVISIBLE filters of documentSource.ts, `folder` and
- * `folder_tree`, in a filter set created HERE and handed to the mounted view
- * (`filter`) -- one set the panel writes and the list sends. So the list's
+ * A container with behaviour of its own, around the generic RecordBrowser --
+ * which draws the filter bar and mounts the cards or the table. Router-free
+ * like every container. The selected folder is NOT state of its own: it is the
+ * two INVISIBLE filters of documentSource.ts, `folder` and `folder_tree`, in a
+ * filter set created HERE and handed to RecordBrowser (`filter`) -- one set
+ * the panel writes, the bar edits and the mounted view sends. So the view's
  * `useResourceList` stays the one writer of the URL, a folder survives a
  * switch between cards and table, a Back or an F5, and the dialog's Apply and
  * Clear leave it alone. A prop `folder` on the views would have been a second
@@ -29,7 +31,7 @@ import { useFilter } from '@/composables/useFilter'
 import type { DocumentFolderTreeNode } from '@/resources/documentFolders'
 import type { DocumentFilters } from '@/resources/documents'
 
-import DocumentCardView from './DocumentCardView.vue'
+import DocumentCardView from '@/views/documents/DocumentCardView.vue'
 import {
   ALL_DOCUMENTS_KEY,
   folderFiltersFor,
@@ -39,10 +41,12 @@ import {
   selectedFolderKey,
   uploadFolderFor,
   type FileManagerSelection,
-} from './documentFolderTree'
-import DocumentFolderTreeView from './DocumentFolderTreeView.vue'
-import DocumentListView from './DocumentListView.vue'
-import { DOCUMENT_SOURCE } from './documentSource'
+} from '@/views/documents/documentFolderTree'
+import DocumentFolderTreeView from '@/views/documents/DocumentFolderTreeView.vue'
+import DocumentListView from '@/views/documents/DocumentListView.vue'
+import { DOCUMENT_SOURCE } from '@/views/documents/documentSource'
+
+import RecordBrowser from './RecordBrowser.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -139,24 +143,29 @@ defineExpose({ reload: (): Promise<void> => view.value?.reload() ?? Promise.reso
 
     <!-- One at a time, with `v-if`: only the mounted view writes the query string. -->
     <div class="file-manager__documents">
-      <DocumentCardView
-        v-if="viewType === 'card'"
+      <RecordBrowser
         ref="view"
+        :source="DOCUMENT_SOURCE"
         :filter="filter"
+        :view-type="viewType"
         :sync-url="syncUrl"
-        :draggable="canReadFolders"
-        @open="emit('open', $event)"
-        @loaded="emit('loaded', $event)"
-      />
-      <DocumentListView
-        v-else
-        ref="view"
-        :filter="filter"
-        :sync-url="syncUrl"
-        :draggable="canReadFolders"
-        @open="emit('open', $event)"
-        @loaded="emit('loaded', $event)"
-      />
+        search-placeholder="Search a name…"
+      >
+        <template #card>
+          <DocumentCardView
+            :draggable="canReadFolders"
+            @open="emit('open', $event)"
+            @loaded="emit('loaded', $event)"
+          />
+        </template>
+        <template #list>
+          <DocumentListView
+            :draggable="canReadFolders"
+            @open="emit('open', $event)"
+            @loaded="emit('loaded', $event)"
+          />
+        </template>
+      </RecordBrowser>
     </div>
   </div>
 </template>
