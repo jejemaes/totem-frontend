@@ -28,7 +28,7 @@ import { visibleButtons, type ActionEntry, type RecordAction } from '@/component
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import RecordPager from '@/components/form/RecordPager.vue'
 import { RECORD_EDITOR, type RecordFormHandle } from '@/components/records/editorContext'
-import { useActionRunner } from '@/composables/useActionRunner'
+import { humanizeField, useActionRunner } from '@/composables/useActionRunner'
 import { useLeaveConfirmation } from '@/composables/useLeaveConfirmation'
 
 import { createViewSlot } from './recordBrowser'
@@ -61,8 +61,10 @@ const leaving = ref(false)
 
 // --------------------------------------------------------------- actions
 
-// No `labelOf`: a refusal keyed by field lands on the form's own fields.
-const runner = useActionRunner()
+// A refusal keyed by field lands on the form's own fields AND is named in the
+// banner: the field may sit in a tab not open, and the message alone, joined
+// once per field, read "Required to confirm the expense." four times.
+const runner = useActionRunner(undefined, { labelOf: humanizeField })
 const { running, error: actionError } = runner
 
 const declared = computed<ActionEntry<object>[]>(() => [
