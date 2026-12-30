@@ -3,13 +3,17 @@
  * /contacts: the page chrome around ContactListView, and the ONE place that
  * knows what opening a row means here -- a route push. The view itself has no
  * router, which is what lets it open in a Dialog elsewhere.
+ *
+ * The filter bar is RecordBrowser's, above the view, over CONTACT_SOURCE.
  */
 import Button from 'primevue/button'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { can } from '@/auth/permissions'
+import RecordBrowser from '@/containers/RecordBrowser.vue'
 import ContactListView from '@/views/contacts/ContactListView.vue'
+import { CONTACT_SOURCE } from '@/views/contacts/contactSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,6 +46,15 @@ function openRecord(id: string): void {
       </RouterLink>
     </header>
 
-    <ContactListView sync-url @open="openRecord" @loaded="total = $event" />
+    <RecordBrowser
+      :source="CONTACT_SOURCE"
+      view-type="list"
+      sync-url
+      search-placeholder="Search a name, an email or a VAT number…"
+    >
+      <template #list>
+        <ContactListView @open="openRecord" @loaded="total = $event" />
+      </template>
+    </RecordBrowser>
   </section>
 </template>
