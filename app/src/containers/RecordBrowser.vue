@@ -19,6 +19,12 @@
  * What the page still does itself: its header, the switcher, and listening
  * to the view it puts in each slot (`@open`, `@loaded`) -- it writes that
  * slot's content, the container cannot.
+ *
+ * `mode="selection"` makes it a picker: the checked ids are a VALUE
+ * (`v-model:selection`, a many2many's), built across searches -- no selection
+ * bar, no actions, never the URL. `filter` hands it a filter set its caller
+ * owns, for a container around this one writing keys of its own (the file
+ * manager's folder panel).
  */
 import Menu from 'primevue/menu'
 import Message from 'primevue/message'
@@ -36,10 +42,10 @@ import {
 import type { FilterValues } from '@/components/filters/filters'
 import MultiRecordFilters from '@/components/filters/MultiRecordFilters.vue'
 import type { ListRow } from '@/components/list/fields/types'
-import { RECORD_BROWSER } from '@/components/records/context'
+import { RECORD_BROWSER, type RecordViewMode } from '@/components/records/context'
 import type { RecordSource } from '@/components/records/recordSource'
 import { useActionRunner } from '@/composables/useActionRunner'
-import { useFilter } from '@/composables/useFilter'
+import { useFilter, type RecordFilters } from '@/composables/useFilter'
 
 import { createViewSlot } from './recordBrowser'
 
@@ -51,25 +57,43 @@ const props = withDefaults(
     viewType: string
     /** Mirror page, sort and filters in the query string. ONLY the routed page sets it. */
     syncUrl?: boolean
-    /** What the screen fixes and the user cannot change: see ListView's `domain`. */
+    /** Over the source's own `domain`: see RecordSource. */
     domain?: ListFilters
+    mode?: RecordViewMode
+    /** A filter set owned by the caller. Without it the container makes its own. Read once. */
+    filter?: RecordFilters<F>
     searchPlaceholder?: string
-    /** The filter the search box writes, when it is not `search`: see useFilter. */
+    /** Over the source's own `searchKey`: see RecordSource. */
     searchKey?: string
   }>(),
-  { syncUrl: false, domain: undefined, searchPlaceholder: undefined, searchKey: undefined },
+  {
+    syncUrl: false,
+    domain: undefined,
+    mode: 'display',
+    filter: undefined,
+    searchPlaceholder: undefined,
+    searchKey: undefined,
+  },
 )
 
-// EXPLICIT syncUrl: useFilter reads the URL by default.
-const filter = useFilter<F>(props.source.filterFields, {
-  syncUrl: props.syncUrl,
-  searchKey: props.searchKey,
-})
+/** The checked ids: the picker's value in selection mode, the bar's set otherwise. */
+const selection = defineModel<string[]>('selection', { default: () => [] })
+
+const domain = props.domain ?? props.source.domain
+const searchKey = props.searchKey ?? props.source.searchKey
+
+// EXPLICIT syncUrl: useFilter reads the URL by default. Never in selection
+// mode: a picker sits in a Dialog over a page whose query string is not its own.
+const filter =
+  props.filter ??
+  useFilter<F>(props.source.filterFields, {
+    syncUrl: props.syncUrl && props.mode === 'display',
+    searchKey,
+  })
 const { filters, setFilters, updateFilters, activeFilters } = filter
 /** The bar's view of the same object: `F` is generic here, the bar takes any filter set. */
 const barFilters = filters as unknown as Readonly<FilterValues>
 
-const selection = ref<string[]>([])
 const allSelected = ref(false)
 /** The mounted view's count of records: what "Select all N" names. */
 const total = ref(0)
@@ -79,9 +103,9 @@ const views = createViewSlot()
 
 provide(RECORD_BROWSER, {
   filter,
-  domain: props.domain,
+  domain,
   syncUrl: props.syncUrl,
-  mode: 'display',
+  mode: props.mode,
   selection,
   allSelected,
   attach: views.attach,
@@ -104,8 +128,11 @@ const selectionState = computed<SelectionState>(() => ({
   ids: selection.value,
 }))
 
-/** The bar replaces the filters from the first checked record to the last. */
-const barShown = computed(() => allSelected.value || selection.value.length > 0)
+/** The bar replaces the filters from the first checked record to the last --
+    never over a picker, whose selection is a value, not something to act on. */
+const barShown = computed(
+  () => props.mode === 'display' && (allSelected.value || selection.value.length > 0),
+)
 
 function clearSelection(): void {
   allSelected.value = false
@@ -118,7 +145,13 @@ function selectAll(): void {
   selection.value = []
 }
 
-watch(() => props.viewType, clearSelection)
+// Not a picker's: its value is the user's, whatever view shows it.
+watch(
+  () => props.viewType,
+  () => {
+    if (props.mode === 'display') clearSelection()
+  },
+)
 
 const runner = useActionRunner()
 const { running, error: actionError } = runner
@@ -129,10 +162,10 @@ const { running, error: actionError } = runner
  * succeeds: the set has been acted on, and its ids may no longer exist.
  */
 async function runSelectionAction(action: SelectionAction<F>): Promise<void> {
-  const requestFilters = { ...filters, ...(props.domain ?? {}) } as F
+  const requestFilters = { ...filters, ...(domain ?? {}) } as F
   const outcome = await runner.execute(
     action,
-    selectionFilter(selectionState.value, requestFilters, props.domain),
+    selectionFilter(selectionState.value, requestFilters, domain),
   )
   if (outcome.status !== 'done') return
   clearSelection()

@@ -298,7 +298,12 @@ const browser = inject(RECORD_BROWSER, null) as RecordBrowserContext<F> | null
 
 /** Its word over the props, read once: a list is not moved between containers. */
 const binding = bindRecordView(
-  { filters: props.filters, domain: props.domain, syncUrl: props.syncUrl, mode: props.mode },
+  {
+    filters: props.filters,
+    domain: props.domain ?? props.source?.domain,
+    syncUrl: props.syncUrl,
+    mode: props.mode,
+  },
   browser,
 )
 

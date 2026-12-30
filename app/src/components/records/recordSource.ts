@@ -27,9 +27,23 @@ import type { ListRow } from '@/components/list/fields/types'
 import type { ListFetcher } from '@/composables/useResourceList'
 
 export interface RecordSource<R extends ListRow, F extends ListFilters> {
-  fetchPage: ListFetcher<R, F>
+  /** Absent on a chart-only screen, whose ChartView has its own `fetch-groups`. */
+  fetchPage?: ListFetcher<R, F>
   /** The filter declaration, keyed by the query parameter: see useFilter. */
   filterFields: FilterFields
+  /**
+   * The filter the search box writes, when it is not `search` -- an endpoint
+   * whose free-text filter is `name`. Part of the declaration: the bar's box
+   * and the badge's count must agree on it (see useFilter's `searchKey`).
+   */
+  searchKey?: string
+  /**
+   * What the screen fixes and the user cannot change -- the account of an
+   * account's movements. Here rather than on each view and on the container:
+   * the view sends it and the container's "Select all" carries it, and two
+   * copies of it are a "Select all" acting beyond the list waiting to happen.
+   */
+  domain?: ListFilters
   /** The initial sort; the backend's own default ordering, ideally. */
   sortField?: string | null
   sortOrder?: 1 | -1
@@ -56,7 +70,7 @@ export function defineRecordSource<R extends ListRow, F extends ListFilters>(
 
 /** What a view was handed outside its source: every key optional. */
 export type ExplicitSettings<R extends ListRow, F extends ListFilters> = Partial<
-  Omit<RecordSource<R, F>, 'filterFields'>
+  Omit<RecordSource<R, F>, 'filterFields' | 'domain' | 'searchKey'>
 >
 
 /** What a view runs on once its source and its own props are merged. */
