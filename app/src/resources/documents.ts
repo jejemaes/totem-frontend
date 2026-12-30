@@ -18,6 +18,7 @@
  */
 
 import { apiDelete, apiFetch, fetchDefaultValues, patchJson, postJson } from '@/api/client'
+import { bodyFilters } from '@/api/groupBy'
 import { fetchAllPages, fetchDisplayNames, fetchList, type ListQuery, type Page } from '@/api/list'
 
 import type { ContactRef } from './contacts'
@@ -310,17 +311,23 @@ export function deleteDocument(id: string): Promise<void> {
 }
 
 /**
- * `POST /document/documents/move/`: files the documents `ids` names in
+ * `POST /document/documents/move/`: files the documents `filters` matches in
  * `folder`, or in none with `null` -- the scope of an update. One request for
- * any number of documents, which is what a drop of several needs.
+ * any number of documents.
  *
- * The body takes the LIST's filter schema; `id` is the one used, as a JSON
- * list, so the request moves exactly what was dragged and never "whatever the
- * current filters match". `folder` is always sent: `null` is a destination, and
- * the backend refuses a missing key rather than guess.
+ * The body takes the LIST's filter schema: `{ id: [...] }` for what was
+ * dragged, so the request moves exactly that and never "whatever the current
+ * filters match"; a selection's filter for a bulk move -- the picked ids, or on
+ * "Select all" the list's own criteria. Through `bodyFilters`, so a
+ * multi-valued one stays a JSON list. The backend refuses an EMPTY filter
+ * (every document). `folder` is always sent: `null` is a destination, and the
+ * backend refuses a missing key rather than guess.
  */
-export async function moveDocuments(ids: readonly string[], folder: string | null): Promise<void> {
-  await postJson<null>(`${PATH}move/`, { filters: { id: [...ids] }, folder })
+export async function moveDocuments(
+  filters: DocumentFilters,
+  folder: string | null,
+): Promise<void> {
+  await postJson<null>(`${PATH}move/`, { filters: bodyFilters(filters), folder })
 }
 
 // ------------------------------------------------------------- presentation

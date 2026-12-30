@@ -22,7 +22,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import { onScopeDispose, ref, type Ref } from 'vue'
 
 import { ApiError, NON_FIELD } from '@/api/client'
-import type { Confirmation } from '@/components/actions/actions'
+import { ActionCancelled, type Confirmation } from '@/components/actions/actions'
 
 /** Resolves true when the user accepts. Injected by the spec, which has no
     app to provide PrimeVue's confirmation service. */
@@ -156,7 +156,8 @@ export function useActionRunner(
       const result = await action.run(input)
       return disposed ? { status: 'skipped' } : { status: 'done', result }
     } catch (caught) {
-      if (disposed) return { status: 'skipped' }
+      // Backed out of, in a Dialog of the action's own: no refusal to show.
+      if (disposed || caught instanceof ActionCancelled) return { status: 'skipped' }
       const byField =
         caught instanceof ApiError && caught.fields
           ? Object.fromEntries(

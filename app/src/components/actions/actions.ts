@@ -132,6 +132,21 @@ export interface SelectionAction<F extends ListFilters = ListFilters> extends Ac
 
 export type SelectionEntry<F extends ListFilters = ListFilters> = SelectionAction<F> | ActionSeparator
 
+/**
+ * Thrown by a `run` the user backed out of -- a Dialog closed with Cancel: the
+ * run is SKIPPED, not failed (see useActionRunner).
+ *
+ * Without it, an action that waits on a Dialog had two bad ways out: resolve,
+ * and RecordBrowser cleared the selection and reloaded for a move nobody
+ * made; or reject, and the banner showed a refusal nobody gave.
+ */
+export class ActionCancelled extends Error {
+  constructor() {
+    super('Cancelled.')
+    this.name = 'ActionCancelled'
+  }
+}
+
 export function isSeparator<A extends object>(entry: A | ActionSeparator): entry is ActionSeparator {
   return 'separator' in entry && entry.separator === true
 }

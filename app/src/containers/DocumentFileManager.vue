@@ -20,17 +20,26 @@
  * under it (see documentFolderTree.ts). It is read for the component's whole
  * life -- a caller changing it keys the component.
  *
+ * The bulk MOVE is added here, not in documentSource.ts: its `run` opens a
+ * Dialog (DocumentMoveView) and waits on it, and a source is data, with no
+ * Dialog to open. The manager hands RecordBrowser the source WITH that
+ * selection action, and makes the views `selectable` for it. Cancelling the
+ * Dialog throws ActionCancelled: the run is skipped, the selection kept.
+ *
  * Without `totem.documentfolder.read` there is no panel, and no dragging onto
  * it: the documents alone, which a role without folders still reads -- rather
  * than a panel that answers 403 above them.
  */
-import { computed, shallowRef, useTemplateRef, watch } from 'vue'
+import Dialog from 'primevue/dialog'
+import { useToast } from 'primevue/usetoast'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import { can } from '@/auth/permissions'
+import { ActionCancelled, type SelectionAction } from '@/components/actions/actions'
+import type { RecordSource } from '@/components/records/recordSource'
 import { useFilter } from '@/composables/useFilter'
 import type { DocumentFolderTreeNode } from '@/resources/documentFolders'
-import type { DocumentFilters } from '@/resources/documents'
-
+import type { DocumentFilters, DocumentRow } from '@/resources/documents'
 import DocumentCardView from '@/views/documents/DocumentCardView.vue'
 import {
   ALL_DOCUMENTS_KEY,
@@ -44,6 +53,7 @@ import {
 } from '@/views/documents/documentFolderTree'
 import DocumentFolderTreeView from '@/views/documents/DocumentFolderTreeView.vue'
 import DocumentListView from '@/views/documents/DocumentListView.vue'
+import DocumentMoveView from '@/views/documents/DocumentMoveView.vue'
 import { DOCUMENT_SOURCE } from '@/views/documents/documentSource'
 
 import RecordBrowser from './RecordBrowser.vue'
@@ -123,6 +133,73 @@ const selection = computed<FileManagerSelection>(() => {
 
 watch(selection, (next) => emit('selection', next), { immediate: true })
 
+// ------------------------------------------------------------------- move
+
+const toast = useToast()
+
+/** A computed, not a bare `can()` call: `can()` instantiates the store each time. */
+const canMove = computed(() => can('totem.document.update'))
+
+/** What the open Dialog moves -- `null` while it is closed. */
+const moveFilter = shallowRef<DocumentFilters | null>(null)
+const moveVisible = ref(false)
+/** Remounts DocumentMoveView per open: a cancelled pick never pre-fills the next. */
+const moveKey = ref(0)
+const moveTitle = ref('Move documents')
+
+/** The run waiting on the Dialog: settled by its Move, or by its closing. */
+let pending: { resolve: () => void; reject: (reason: unknown) => void } | null = null
+
+function openMove(filter: DocumentFilters): Promise<void> {
+  moveFilter.value = filter
+  moveKey.value += 1
+  moveVisible.value = true
+  return new Promise((resolve, reject) => {
+    pending = { resolve, reject }
+  })
+}
+
+/** The folder's path in the panel, for the toast; the panel may not be loaded. */
+function folderLabel(folder: string): string {
+  const path = folderPath(forest.value, folder)
+  return path ? path.map((node) => node.name).join(' / ') : 'the folder'
+}
+
+function onMoved(folder: string | null): void {
+  toast.add({
+    severity: 'success',
+    summary: folder
+      ? `Documents moved to “${folderLabel(folder)}”.`
+      : 'Documents taken out of their folder.',
+    life: 3000,
+  })
+  pending?.resolve()
+  pending = null
+  moveVisible.value = false
+}
+
+/** Cancel, Escape, the cross or a click outside: the run is skipped, the selection kept. */
+function onMoveHidden(): void {
+  pending?.reject(new ActionCancelled())
+  pending = null
+}
+
+/** `reload`: the moved documents may leave the folder shown. */
+const MOVE: SelectionAction<DocumentFilters> = {
+  key: 'move',
+  label: 'Move…',
+  icon: 'pi pi-folder-open',
+  permission: 'totem.document.update',
+  reload: true,
+  run: (filter) => openMove(filter),
+}
+
+/** Read once by RecordBrowser, like the source it extends. */
+const SOURCE: RecordSource<DocumentRow, DocumentFilters> = {
+  ...DOCUMENT_SOURCE,
+  selectionActions: [...(DOCUMENT_SOURCE.selectionActions ?? []), MOVE],
+}
+
 /** Whichever view is mounted: both expose `reload`. */
 const view = useTemplateRef<{ reload(): Promise<void> }>('view')
 
@@ -145,7 +222,7 @@ defineExpose({ reload: (): Promise<void> => view.value?.reload() ?? Promise.reso
     <div class="file-manager__documents">
       <RecordBrowser
         ref="view"
-        :source="DOCUMENT_SOURCE"
+        :source="SOURCE"
         :filter="filter"
         :view-type="viewType"
         :sync-url="syncUrl"
@@ -154,6 +231,7 @@ defineExpose({ reload: (): Promise<void> => view.value?.reload() ?? Promise.reso
         <template #card>
           <DocumentCardView
             :draggable="canReadFolders"
+            :selectable="canMove"
             @open="emit('open', $event)"
             @loaded="emit('loaded', $event)"
           />
@@ -161,12 +239,30 @@ defineExpose({ reload: (): Promise<void> => view.value?.reload() ?? Promise.reso
         <template #list>
           <DocumentListView
             :draggable="canReadFolders"
+            :selectable="canMove"
             @open="emit('open', $event)"
             @loaded="emit('loaded', $event)"
           />
         </template>
       </RecordBrowser>
     </div>
+
+    <Dialog
+      v-model:visible="moveVisible"
+      modal
+      :header="moveTitle"
+      :style="{ width: '32rem' }"
+      @hide="onMoveHidden"
+    >
+      <DocumentMoveView
+        v-if="moveFilter"
+        :key="moveKey"
+        :filter="moveFilter"
+        @saved="onMoved"
+        @cancel="moveVisible = false"
+        @title="moveTitle = $event"
+      />
+    </Dialog>
   </div>
 </template>
 

@@ -33,6 +33,11 @@ const props = withDefaults(
     pageSize?: number
     /** Each document can be dragged onto a folder of the panel. OFF by default. */
     draggable?: boolean
+    /**
+     * A checkbox per document, for the selection bar of the container above
+     * (the file manager's Move). OFF by default.
+     */
+    selectable?: boolean
   }>(),
   { syncUrl: false, pageSize: 12 },
 )
@@ -73,6 +78,7 @@ defineExpose({ reload: (): Promise<void> => cards.value?.reload() ?? Promise.res
     :filters="filters"
     :page-size="pageSize"
     :sync-url="syncUrl"
+    :selectable="selectable"
     empty-text="No document."
     @click="emit('open', String($event.id))"
     @loaded="emit('loaded', $event)"

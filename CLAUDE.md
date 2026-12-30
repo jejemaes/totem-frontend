@@ -533,6 +533,17 @@ would be every record), so an unfiltered "Select all" gets a 422 by design. The 
 cleared after a successful run, whenever the request filters change under it (a Back), and on a
 switch of view. The menu's `<Menu>` lives in the container, never in the bar.
 
+**A selection action that needs a Dialog** -- the documents' bulk Move, which asks for the
+destination -- cannot live in the source: a source is data, with no Dialog to open. The
+container with behaviour of its own adds it (`DocumentFileManager` hands `RecordBrowser`
+`{ ...DOCUMENT_SOURCE, selectionActions: [MOVE] }` and makes the views `selectable`), and owns
+the Dialog. Its `run` returns a promise settled by the Dialog: resolved by the form's `saved`,
+rejected with `ActionCancelled` (`actions/actions.ts`) on Cancel, Escape or the cross -- which
+the runner reads as SKIPPED: no refusal, and the selection kept. The form is a no-record form
+(`views/documents/DocumentMoveView.vue`), handed the selection's filter; the backend's refusal
+of an empty selection comes keyed `filters`, a key no field of it carries, so it is moved to
+the banner.
+
 ### Previous / next on a form opened from a list
 
 Every routed edit form shows `3 / 10 ‹ ›` on the page title's line when it was opened

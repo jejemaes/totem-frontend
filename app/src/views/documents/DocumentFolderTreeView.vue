@@ -269,7 +269,7 @@ async function onDrop(event: DragEvent, node: TreeNode): Promise<void> {
   const ids = readDocumentDragData(event.dataTransfer.getData(DOCUMENT_DRAG_TYPE))
   if (!ids.length) return
   try {
-    await moveDocuments(ids, target.folder)
+    await moveDocuments({ id: ids }, target.folder)
     const what = ids.length === 1 ? 'Document' : `${ids.length} documents`
     toast.add({
       severity: 'success',
