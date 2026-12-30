@@ -1,17 +1,16 @@
 /**
- * Runs actions for a container -- a form, a card grid, a list, a selection
- * bar -- and
- * holds what every one of them draws around a run: which action is busy, and
- * the refusal to show.
+ * Runs actions for the components drawing them -- FormView, CardView,
+ * ListView, RecordBrowser's selection bar -- and holds what every one of them
+ * draws around a run: which action is busy, and the refusal to show.
  *
- * Without it each container would re-implement the same four steps (confirm,
+ * Without it each of them would re-implement the same four steps (confirm,
  * busy flag, error message, follow-up) and they would drift like the form
  * banners did before <FormView>. What differs -- re-seeding a form, reloading a
  * page of cards -- is left to the caller, which reads the outcome.
  *
  * ONE action at a time: a second click while one runs is ignored rather than
  * queued or raced. Two runs on the same record have no meaningful order, and
- * the containers disable their controls meanwhile anyway. That is also why
+ * the components disable their controls meanwhile anyway. That is also why
  * there is no race ticket here, unlike `useResourceList`: no response can
  * land after a newer one.
  *
@@ -44,8 +43,8 @@ export interface RunnableAction<I, R> {
 
 export interface ActionRunnerOptions {
   /**
-   * The label of a field, for a container with no field to put a refusal on
-   * -- a list, a card grid, a selection bar. Given, a refusal keyed by field
+   * The label of a field, for a component with no field to put a refusal on
+   * -- ListView, CardView, RecordBrowser's selection bar. Given, a refusal keyed by field
    * names its fields in the banner (`Name, Date: Required to confirm the
    * expense.`); absent -- a form, whose fields show their own message -- the
    * banner keeps the bare message.
@@ -83,14 +82,14 @@ export function namedRefusal(
 
 export type ActionOutcome<R> =
   | { status: 'done'; result: R | void }
-  /** Declined, another action already running, or the container gone. */
+  /** Declined, another action already running, or the component gone. */
   | { status: 'skipped' }
   | { status: 'failed' }
 
 export interface ActionRunner {
   /** The `key` of the action running, or null. */
   running: Ref<string | null>
-  /** The last refusal, for the container's banner. Cleared by the next run. */
+  /** The last refusal, for the banner of the component running it. Cleared by the next run. */
   error: Ref<string | null>
   /**
    * The per-field messages of that refusal, keyed by the public field name --
@@ -132,7 +131,7 @@ export function useActionRunner(
   const error = ref<string | null>(null)
   const fieldErrors = ref<Record<string, string>>({})
 
-  // A run outliving its container -- the Dialog closed mid-request -- must not
+  // A run outliving its component -- the Dialog closed mid-request -- must not
   // have its follow-up (a re-seed, a reload) act on a torn-down view.
   let disposed = false
   onScopeDispose(() => {
@@ -165,9 +164,9 @@ export function useActionRunner(
             )
           : {}
       // `__all__` carries what the backend could not attach to a field. The
-      // banner still reads every field message when there is none: a
-      // container without fields -- or a form without THAT field -- has
-      // nowhere else to show it. A container names the fields (`labelOf`).
+      // banner still reads every field message when there is none: a list or
+      // a grid without fields -- or a form without THAT field -- has nowhere
+      // else to show it, and names the fields (`labelOf`).
       if (!(caught instanceof ApiError)) error.value = `Could not run “${action.label}”.`
       else if (caught.fields?.[NON_FIELD]) error.value = caught.fields[NON_FIELD]
       else if (options.labelOf && Object.keys(byField).length) {

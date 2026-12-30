@@ -479,16 +479,15 @@ the buttons (submit is `:disabled="!isNew && !dirty"`). Fields declare themselve
 
 ### Record actions
 
-`components/actions/actions.ts` declares an action ONCE for every HOST acting on records -- the
-component that draws and runs it, NOT a `containers/` component: a card's "⋮" menu (`menu`), a
-list row's buttons (`<ListView :actions>`, after the `#actions` slot, `secondary` unless told
-otherwise) and the column of buttons beside a form (`<FormView :actions>`); a selection action's
-host is the container's selection bar. A `RecordAction<R>` has a `key`, `label`, `icon`
-(`pi pi-…`), `severity`, `permission`, `condition(record)`, `confirm` (a `Confirmation`
-`{header, message, accept?, danger?}`, or a function of the records when it quotes them),
-`multi`, `reload` and `run(records)`. `visibleActions` decides what shows. `deleteAction()`
-builds a list's or a card's delete -- never a form's, whose `<FormView>` Delete leaves the
-record.
+`components/actions/actions.ts` declares an action ONCE for every component that draws and runs
+it: a card's "⋮" menu (`<CardView :menu>`), a list row's buttons (`<ListView :actions>`, after
+the `#actions` slot, `secondary` unless told otherwise) and the column of buttons beside a form
+(`<FormView :actions>`); a selection action runs in `RecordBrowser`'s selection bar. A
+`RecordAction<R>` has a `key`, `label`, `icon` (`pi pi-…`), `severity`, `permission`,
+`condition(record)`, `confirm` (a `Confirmation` `{header, message, accept?, danger?}`, or a
+function of the records when it quotes them), `multi`, `reload` and `run(records)`.
+`visibleActions` decides what shows. `deleteAction()` builds a list's or a card's delete --
+never a form's, whose `<FormView>` Delete leaves the record.
 
 - **`run` always receives an ARRAY** -- `[record]` from a form or a card, the selection from a
   list -- so one declaration serves all three. **`multi` is OFF by default**: an action is offered
@@ -503,12 +502,13 @@ record.
   Hence no `extra-fields` on a form. The buttons are disabled while the form is dirty (an action
   acts on what is stored, and its reload would discard the edit) and absent on a create form.
 - `useActionRunner` holds what surrounds a run: the confirm, the busy `running` key, the refusal
-  in `error`, ONE run at a time. Hosts read its outcome; a view never calls it itself. A host
-  with no field to put a field-keyed refusal on (a list, a card grid, the container's selection
-  bar) passes `labelOf`, and the banner NAMES the fields -- one sentence per distinct message
-  (`Name, Date: Required to confirm the expense.`), by the table's column headers (ListView lends
-  them to the container through `RecordViewHandle.labelOf`), else the API name humanized. A
-  form passes none: its fields show their own message.
+  in `error`, ONE run at a time. `ListView`, `CardView`, `FormView` and `RecordBrowser` read its
+  outcome; a view never calls it itself. Those with no field to put a field-keyed refusal on
+  (`ListView`, `CardView`, `RecordBrowser`'s selection bar) pass `labelOf`, and the banner NAMES
+  the fields -- one sentence per distinct message (`Name, Date: Required to confirm the
+  expense.`), by the table's column headers (ListView lends them to `RecordBrowser` through
+  `RecordViewHandle.labelOf`), else the API name humanized. A form passes none: its fields show
+  their own message.
 - A view declares `RecordAction<XxxDetail>[]`, its `run` closing over its own `resources/`
   module. `<FormView>` takes `ActionEntry<object>[]`: `object`, because a detail declared as an
   `interface` has no index signature and is not a `Record<string, unknown>`; and `condition` /
