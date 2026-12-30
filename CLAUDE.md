@@ -53,7 +53,9 @@ app/                  # the Vue project -- package.json lives HERE, not at the r
     plugins/      primevue.ts
     resources/    one module per backend endpoint
     router/       index.ts (all routes + the single guard), constants.ts
-    containers/   RecordBrowser.vue (filter bar + selection bar above one view), recordBrowser.ts
+    containers/   RecordBrowser.vue (filter bar + selection bar above one view), recordBrowser.ts,
+                  RecordEditor.vue (actions, pager, breadcrumbs, leave guard around one form),
+                  recordEditor.ts; specific ones: DocumentFileManager, UserEditor
     pages/        routed screens: chrome + navigation; contacts/, settings/, website/;
                   demo/ (the /form-demo sections: demo screens, in containers, not views)
     views/        reusable list/form views, router-free; same feature folders
@@ -425,23 +427,36 @@ drives `<FormView>`'s "Created." / "Saved." banner in `mode="page"`, closable an
 survives the create's redirect. A form in a Dialog
 still closes on `saved`: its opener decides.
 
+**Every page form sits in a `<RecordEditor>`** (`containers/RecordEditor.vue`): the page
+writes `<RecordEditor :source="XXX_SOURCE" :actions="…" @deleted="backToList"><XxxFormView …
+/></RecordEditor>`. The editor draws what surrounds ONE record and is not its form -- the
+record actions beside it (the source's `formActions`, then its own `actions`), their runner and
+banner, Delete as one of them, the record pager and the breadcrumbs teleported into
+`.page__header`, and the leave confirmation. The form lends it its state through
+`RECORD_EDITOR` (`components/records/editorContext.ts`): the STORED record, `isNew`, `dirty`,
+`saving`, `saved`, its title, and `replace` / `reload` / `setFieldErrors`. `FormView` in
+`page` mode outside an editor warns in dev. A singleton (`ProfilePage`, the configurations)
+mounts one with no action, for the leave guard alone. A specific editor adds an action whose
+work is a Dialog it owns: `containers/UserEditor.vue` ("Change password"). Decisions after a
+run and before a navigation live in `containers/recordEditor.ts`, with a spec.
+
 **Leaving a dirty form asks "Discard your changes?"** -- a menu entry, Cancel, Back, the record
-pager: `<FormView mode="page">` calls `composables/useLeaveConfirmation.ts`, which registers
+pager: the `RecordEditor` calls `composables/useLeaveConfirmation.ts`, which registers
 `onBeforeRouteLeave` + `onBeforeRouteUpdate` (the pager reuses the component) and a
 `beforeunload` for a reload or a closed tab. Dirty is `<Form>`'s exposed `dirty` OR
-`externalDirty`. Two navigations of our own skip it: the create's redirect (`isNew` and
-`saved === 'create'`) and the way out after a delete (`form.deleted`, set before `onDeleted`).
-The way to /login never asks: the session is over.
+`externalDirty`. Two navigations of our own skip it (`confirmsLeave`): the create's redirect
+(`isNew` and `saved === 'create'`) and the way out after a delete (`leaving`, set before
+`deleted`). The way to /login never asks: the session is over.
 
-`<FormView>` props worth knowing: `actions` (see *Record actions*: a column beside the card, a
-row above the fields in a Dialog); `mode="dialog"` drops the card for a form inside a `Dialog`;
+`<FormView>` props worth knowing: `mode="dialog"` drops the card for a form inside a `Dialog`;
 `skeleton` rows; `create-label` ("Add"). There is no width prop: `.page` has no max-width, and
-a page form is an 80 / 20 grid -- the card, then its actions column, reserved even when empty so
-the card never jumps -- stacked into one column under a 75rem viewport.
-Other props:
-`delete-permission` + `delete-header` + `delete-message` — Delete is shown only on an edit, when
-the composable got a `remove` AND the scope is held, left-aligned in the actions row, never in
-the page header; `readonly`; `:cancellable="false"` for a screen with nowhere to go back to;
+the RecordEditor lays a page form out as an 80 / 20 grid -- the form, then its actions column,
+reserved even when empty so the card never jumps -- stacked into one column under a 75rem
+viewport. Other props:
+`delete-permission` + `delete-header` + `delete-message` — for a form in a Dialog ONLY (budget
+lines and positions, bank accounts), which has no editor: Delete is shown on an edit, when the
+composable got a `remove` AND the scope is held, left-aligned in the actions row. Under an
+editor it is never drawn: Delete is the source's `formActions` entry; `readonly`; `:cancellable="false"` for a screen with nowhere to go back to;
 `on-save` to wrap `form.save`. Slots: `#default({ draft, dirty })`, `#messages` for banners of
 the caller's own, `#actions({ dirty, saving, isNew, saveLabel })` to replace the buttons row
 (`WebsiteConfigurationPage` is the one user). Save is disabled on an untouched edit, reading
@@ -483,39 +498,49 @@ the buttons (submit is `:disabled="!isNew && !dirty"`). Fields declare themselve
 `components/actions/actions.ts` declares an action ONCE for every component that draws and runs
 it: a card's "⋮" menu (`<CardView :menu>`), a list row's buttons (`<ListView :actions>`, after
 the `#actions` slot, `secondary` unless told otherwise) and the column of buttons beside a form
-(`<FormView :actions>`); a selection action runs in `RecordBrowser`'s selection bar. A
+(`RecordEditor`); a selection action runs in `RecordBrowser`'s selection bar. A
 `RecordAction<R>` has a `key`, `label`, `icon` (`pi pi-…`), `severity`, `permission`,
 `condition(record)`, `confirm` (a `Confirmation` `{header, message, accept?, danger?}`, or a
-function of the records when it quotes them), `multi`, `reload` and `run(records)`.
-`visibleActions` decides what shows. `deleteAction()` builds a list's or a card's delete --
-never a form's, whose `<FormView>` Delete leaves the record.
+function of the records when it quotes them), `multi`, `reload`, `removes` and
+`run(records)`. `visibleActions` decides what shows. `deleteAction()` builds THE delete of a
+row, a card and a form alike: it says `removes`, which a list or a grid reads as a reload and
+a `RecordEditor` as "leave the record" (`deleted`).
+
+**Declared once, listed per place.** A source declares each action as a constant, then lists
+where it shows: `recordActions` (a row, a card), `selectionActions` (several records) and
+`formActions` (one record's form) -- three lists, free to differ, the same constant in several
+(`DELETE` in both `recordActions` and `formActions`). `forRecord(BULK, { condition, reread,
+confirm? })` adapts a selection action to one record: `{ id: [record.id] }`, the condition a
+selection cannot have, the record read again for the form to re-seed from, and a confirmation
+said of one (`expenseSource.ts`'s Confirm and Reset). An action closing over a NAVIGATION is
+the page's, handed to the editor's `actions` (`AccountPage`'s Movements, `BudgetPage`'s Chart).
 
 - **`run` always receives an ARRAY** -- `[record]` from a form or a card, the selection from a
   list -- so one declaration serves all three. **`multi` is OFF by default**: an action is offered
   on several records only when it says so, and then only if EVERY record passes `condition`.
 - **After a run**: a record resolved by `run` is the stored record after it -- a form re-seeds
-  from it through `form.replace` (no request, no skeleton), a card grid reloads its page.
+  from it through `replace` (no request, no skeleton), a card grid reloads its page.
   Otherwise nothing is refreshed unless the action sets `reload` (OFF by default: an action that
-  opens a Dialog changed nothing).
-- **On a form, `condition` reads `form.record`**, the STORED record as last loaded or saved,
+  opens a Dialog changed nothing) or `removes` (`afterRun`, `containers/recordEditor.ts`).
+- **On a form, `condition` reads the RecordEditor's record**, the STORED record as last loaded or saved,
   WHOLE -- not the draft, so an unsaved edit neither offers nor hides an action, and a key with
   no `<Field>` (`state`) is still there: a detail GET sends no `?fields=` and returns every key.
   Hence no `extra-fields` on a form. The buttons are disabled while the form is dirty (an action
   acts on what is stored, and its reload would discard the edit) and absent on a create form.
 - `useActionRunner` holds what surrounds a run: the confirm, the busy `running` key, the refusal
-  in `error`, ONE run at a time. `ListView`, `CardView`, `FormView` and `RecordBrowser` read its
-  outcome; a view never calls it itself. Those with no field to put a field-keyed refusal on
-  (`ListView`, `CardView`, `RecordBrowser`'s selection bar) pass `labelOf`, and the banner NAMES
-  the fields -- one sentence per distinct message (`Name, Date: Required to confirm the
-  expense.`), by the table's column headers (ListView lends them to `RecordBrowser` through
-  `RecordViewHandle.labelOf`), else the API name humanized. A form passes none: its fields show
-  their own message.
-- A view declares `RecordAction<XxxDetail>[]`, its `run` closing over its own `resources/`
-  module. `<FormView>` takes `ActionEntry<object>[]`: `object`, because a detail declared as an
-  `interface` has no index signature and is not a `Record<string, unknown>`; and `condition` /
-  `run` are declared as METHODS, whose parameters TypeScript checks bivariantly.
-- An action whose work is a Dialog only EMITS, and the page framing the view opens the Dialog:
-  `UserFormView`'s "Change password" (`@change-password` on `UserPage`) is the model.
+  in `error`, ONE run at a time. `ListView`, `CardView`, `RecordBrowser` and `RecordEditor` read its
+  outcome; a view never calls it itself. All of them pass `labelOf`, and the banner NAMES the
+  fields of a refusal keyed by field -- one sentence per distinct message (`Name, Date:
+  Required to confirm the expense.`), by the table's column headers (ListView lends them to
+  `RecordBrowser` through `RecordViewHandle.labelOf`), else the API name humanized. The
+  RecordEditor ALSO puts each message on its field: the field may sit in a tab not open.
+- `formActions` and the editor's `actions` are `ActionEntry<object>[]`: `object`, because the
+  form holds the DETAIL, and a detail declared as an `interface` has no index signature and is
+  not a `Record<string, unknown>`; `condition` / `run` are declared as METHODS, whose
+  parameters TypeScript checks bivariantly.
+- An action whose work is a Dialog belongs to a specific container that owns the Dialog, and
+  its `run` waits on it -- `UserEditor`'s "Change password", the file manager's Move; closed
+  without a save, it throws `ActionCancelled` and is skipped. A form view declares no action.
 
 **Selection actions** are the other kind: `SelectionAction`, the cog of the bar `RecordBrowser`
 draws IN PLACE OF its filter bar while anything is checked in a `selectable` view --
@@ -552,7 +577,7 @@ from a list or card view, walking that page's records and wrapping at both ends.
 in: the routed `ListView` / `CardView` (the one owning the URL, never a Dialog or selection
 mode) publishes its displayed ids through `usePublishedRecordSet`; the router's `afterEach`
 stamps them onto the form's history entry when the navigation left that list's path for one of
-those ids; `<FormView mode="page">` teleports `form/RecordPager.vue` into the page's `.page__header`
+those ids; the `RecordEditor` teleports `form/RecordPager.vue` into the page's `.page__header`
 (found in `onMounted`; no header, no buttons), which navigates with
 `router.replace` (Back still reaches the list); an edit in progress is the leave guard's
 business, below. The set carries a per-load `BOOT_ID`, so a typed
@@ -576,7 +601,7 @@ per page; a view never draws one.
 
 **Every routed edit form opened from its list draws one too, with nothing to opt into**: the
 router's `afterEach` stamps the trail under the record pager's own condition (the list it was
-opened from published that id), and `<FormView mode="page">` teleports a fallback-less
+opened from published that id), and the `RecordEditor` teleports a fallback-less
 `<Breadcrumbs>` into `.page__header`, lifted onto a row above the title by CSS `order`. The list's
 crumb is what that list page's own `<Breadcrumbs>` published (`publishCrumbs`: a movement opened
 from an account's movements reads `Accounts / BANK / Movements / …`), else its `meta.title` --
@@ -949,6 +974,7 @@ into a Vue-free `.ts` module so it can be tested without a DOM:
 | `:source` on ListView / CardView | `records/recordSource.ts` |
 | `RECORD_BROWSER` in ListView / CardView / ChartView | `records/context.ts` |
 | `RecordBrowser.vue`            | `containers/recordBrowser.ts` |
+| `RecordEditor.vue`             | `containers/recordEditor.ts` (+ `forRecord` in `actions/actions.ts`) |
 | every card field               | `card/fields/cardFields.ts` (+ `list/fields/cells.ts`) |
 
 Follow that split for anything new: if a bug would stay invisible until a user hits it, its logic
