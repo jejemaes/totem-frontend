@@ -19,15 +19,12 @@
  */
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
-import Message from 'primevue/message'
 import { computed, ref, useTemplateRef } from 'vue'
 
-import { ApiError } from '@/api/client'
 import type { ListQuery, Page } from '@/api/list'
 import { can } from '@/auth/permissions'
-import DeleteButton from '@/components/list/DeleteButton.vue'
+import { deleteAction, type RecordAction } from '@/components/actions/actions'
 import Field from '@/components/list/Field.vue'
-import type { ListRow } from '@/components/list/fields/types'
 import ListView from '@/components/list/ListView.vue'
 import { formatIban } from '@/resources/bankIdentifiers'
 import {
@@ -69,11 +66,6 @@ const resequence = canUpdate.value
       resequenceContactBankAccounts(props.contactId, ids, offset)
   : undefined
 
-/** A <Field> slot is handed a generic row. */
-function account(row: ListRow): ContactBankAccountRow {
-  return row as ContactBankAccountRow
-}
-
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 /*
@@ -97,24 +89,19 @@ function onWritten(): void {
   void list.value?.reload()
 }
 
-const deleteError = ref<string | null>(null)
-
-async function remove(row: ContactBankAccountRow): Promise<void> {
-  deleteError.value = null
-  try {
-    await deleteContactBankAccount(props.contactId, row.id)
-    void list.value?.reload()
-  } catch (caught) {
-    deleteError.value =
-      caught instanceof ApiError ? caught.message : 'This bank account could not be deleted.'
-  }
-}
+/** The contact's update scope, not a delete one: a bank account is part of its contact. */
+const ACTIONS: RecordAction<ContactBankAccountRow>[] = [
+  deleteAction<ContactBankAccountRow>({
+    permission: 'totem.contact.update',
+    header: 'Delete this bank account?',
+    message: (account) => `“${formatIban(account.iban)}” will be removed from the contact.`,
+    remove: (account) => deleteContactBankAccount(props.contactId, account.id),
+  }),
+]
 </script>
 
 <template>
   <div class="bank-accounts">
-    <Message v-if="deleteError" severity="error" :closable="false">{{ deleteError }}</Message>
-
     <!-- NEVER sync-url: it lives inside a form, on a page whose query string
          is not its own. `iban` is read by the trash's message, outside any
          column once the cog hides it. -->
@@ -129,6 +116,7 @@ async function remove(row: ContactBankAccountRow): Promise<void> {
       storage-key="contact-bank-accounts"
       :extra-fields="['iban']"
       empty-text="No bank account yet."
+      :actions="ACTIONS"
     >
       <Field name="iban" label="IBAN">
         <template #default="{ value }">
@@ -153,12 +141,6 @@ async function remove(row: ContactBankAccountRow): Promise<void> {
             severity="secondary"
             aria-label="Edit"
             @click="openForm(row.id)"
-          />
-          <DeleteButton
-            label="Delete this bank account?"
-            :message="`“${formatIban(account(row).iban)}” will be removed from the contact.`"
-            size="small"
-            @confirm="remove(account(row))"
           />
         </template>
       </template>
