@@ -17,6 +17,8 @@ import {
 import type { RelationRecord } from '@/components/form/fields/many2one'
 import { toNumberOrNull } from '@/components/form/fields/values'
 
+import type { ProjectRef } from './projects'
+
 /**
  * An account as the backend nests it in a movement or a category.
  *
@@ -91,6 +93,12 @@ export type AccountRow = {
   code: string
   name: string
   active: boolean
+  /**
+   * The project that generated it, or `null`. Read-only: set when the project
+   * generates it, never after. While set, the account is LOCKED -- its code,
+   * name and activity are the project's, and a PATCH of them is a 422.
+   */
+  project: ProjectRef | null
   /** Sum of every movement. Computed, read-only. */
   balance: Amount
 }
@@ -105,6 +113,7 @@ export const ACCOUNT_LIST_FIELDS = [
   'code',
   'name',
   'active',
+  'project',
   'balance',
 ] as const satisfies readonly (keyof AccountRow)[]
 

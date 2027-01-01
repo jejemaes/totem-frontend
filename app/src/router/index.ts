@@ -34,6 +34,8 @@ import ForbiddenPage from '@/pages/ForbiddenPage.vue'
 import FormDemoPage from '@/pages/FormDemoPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
+import ProjectPage from '@/pages/projects/ProjectPage.vue'
+import ProjectsPage from '@/pages/projects/ProjectsPage.vue'
 import PublicPage from '@/pages/PublicPage.vue'
 import ConfigurationPage from '@/pages/settings/ConfigurationPage.vue'
 import PaymentMethodPage from '@/pages/settings/PaymentMethodPage.vue'
@@ -77,6 +79,31 @@ export const router = createRouter({
       component: AdminLayout,
       children: [
         { path: 'dashboard', name: 'dashboard', component: DashboardPage, meta: { title: 'Dashboard' } },
+
+        // Projects. Paths mirror the API's own two-segment prefix
+        // (/project/projects/), like the documents. `project-create` is the
+        // backend's `generate`: there is no plain creation.
+        {
+          path: 'project/projects',
+          name: 'projects',
+          component: ProjectsPage,
+          meta: { title: 'Projects', permissions: ['totem.project.read'] },
+        },
+        {
+          path: 'project/projects/new',
+          name: 'project-create',
+          component: ProjectPage,
+          meta: { title: 'New project', permissions: ['totem.project.create'] },
+        },
+        {
+          path: 'project/projects/:id',
+          name: 'project-edit',
+          component: ProjectPage,
+          meta: {
+            title: 'Edit project',
+            permissions: ['totem.project.read', 'totem.project.update'],
+          },
+        },
 
         // Contacts. Same three-route shape as the users block below, and the
         // paths mirror the API's own (/contacts/, /contact-tags/). Tags get a

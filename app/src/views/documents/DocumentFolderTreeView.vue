@@ -47,7 +47,9 @@ import DocumentFolderFormView from './DocumentFolderFormView.vue'
 import {
   DOCUMENT_DRAG_TYPE,
   expandedFolderKeys,
+  folderEditLabel,
   folderTreeNodes,
+  type FolderNode,
   moveTargetFor,
   readDocumentDragData,
 } from './documentFolderTree'
@@ -213,15 +215,18 @@ function nodeMenuItems(node: TreeNode): MenuItem[] {
       command: () => openForm(null, { id: folderId, name: String(node.label) }),
     })
   }
-  if (canUpdate.value) {
+  // A project's folder keeps its project's name: moved, never renamed here.
+  const editLabel = folderEditLabel(node.data as FolderNode['data'])
+  if (canUpdate.value && editLabel) {
     items.push({
-      label: isRoot ? 'Rename' : 'Rename or move',
-      icon: 'pi pi-pencil',
+      label: editLabel,
+      icon: node.data?.project ? 'pi pi-arrows-alt' : 'pi pi-pencil',
       command: () => openForm(folderId, null, !isRoot),
     })
   }
-  // The root of a confined manager is not deleted from inside it.
-  if (canDelete.value && !isRoot) {
+  // The root of a confined manager is not deleted from inside it, nor a
+  // project's folder ever: the backend refuses it, the project is archived.
+  if (canDelete.value && !isRoot && !node.data?.project) {
     items.push({ label: 'Delete', icon: 'pi pi-trash', command: () => remove(node) })
   }
   return items
@@ -332,6 +337,13 @@ defineExpose({ reload })
           @drop="onDrop($event, node)"
         >
           <span class="folders__label">{{ node.label }}</span>
+          <!-- The Projects menu's icon: this folder's name is its project's. -->
+          <i
+            v-if="node.data?.project"
+            class="pi pi-briefcase folders__project"
+            :title="`Folder of the project ${node.data.project.code}`"
+            :aria-label="`Folder of the project ${node.data.project.code}`"
+          />
           <Button
             v-if="node.data?.folderId && (canCreate || canUpdate || canDelete)"
             icon="pi pi-ellipsis-v"
@@ -422,16 +434,25 @@ defineExpose({ reload })
   outline: 2px dashed var(--p-primary-color);
 }
 
+/* Shrinks to its text rather than filling the row: the project icon sits right
+   after the name, and the "⋮" is pushed to the end by its own margin. */
 .folders__label {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.folders__project {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--app-muted);
+}
+
 /* Shown on the hovered or selected node only: a "⋮" on every line is noise. */
 .folders__menu {
+  margin-left: auto;
   visibility: hidden;
   width: 1.75rem;
   height: 1.75rem;

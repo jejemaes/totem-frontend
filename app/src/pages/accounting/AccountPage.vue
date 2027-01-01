@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { canAll } from '@/auth/permissions'
 import type { RecordAction } from '@/components/actions/actions'
 import { crumbState, type Crumb } from '@/components/breadcrumbs'
 import RecordEditor from '@/containers/RecordEditor.vue'
@@ -73,6 +74,26 @@ function openUncategorized(accountId: string): void {
   })
 }
 
+/**
+ * The project that generated the account, where its code, name and activity
+ * are edited. The query string is NOT carried, as for the movements: the
+ * project form's Back would read the account list's. The trail leads back here.
+ */
+function openProject(projectId: string): void {
+  void router.push({
+    name: 'project-edit',
+    params: { id: projectId },
+    state: crumbState(crumbs()),
+  })
+}
+
+/**
+ * Both scopes, as the project form's route requires: with read alone, the
+ * action would lead to /403. A computed, not a bare `can()`: see
+ * ContactListView. Checked in `condition`, since `permission` names one scope.
+ */
+const canOpenProject = computed(() => canAll(['totem.project.read', 'totem.project.update']))
+
 function backToList(): void {
   void router.push(listRoute.value)
 }
@@ -88,6 +109,17 @@ const ACTIONS: RecordAction<AccountDetail>[] = [
     icon: 'pi pi-list',
     permission: 'totem.accountmovement.read',
     run: ([account]) => openMovements(account.id),
+  },
+  {
+    key: 'project',
+    label: 'View Project',
+    icon: 'pi pi-briefcase',
+    permission: 'totem.project.read',
+    // The STORED record: an account is linked to its project for good.
+    condition: (account) => account.project != null && canOpenProject.value,
+    run: ([account]) => {
+      if (account.project) openProject(account.project.id)
+    },
   },
 ]
 </script>

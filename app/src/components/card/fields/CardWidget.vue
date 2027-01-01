@@ -19,6 +19,7 @@ import IntegerCardField from './IntegerCardField.vue'
 import ManyToManyTagsCardField from './ManyToManyTagsCardField.vue'
 import ManyToOneCardField from './ManyToOneCardField.vue'
 import MediaImageCardField from './MediaImageCardField.vue'
+import MonetaryCardField from './MonetaryCardField.vue'
 import SelectionCardField from './SelectionCardField.vue'
 import TextCardField from './TextCardField.vue'
 import type { CardRecord, CardWidget, FieldOptions } from './types'
@@ -44,6 +45,7 @@ const CARD_WIDGETS: Record<CardWidget, Component> = {
   boolean: BooleanCardField,
   integer: IntegerCardField,
   float: FloatCardField,
+  monetary: MonetaryCardField,
   selection: SelectionCardField,
   date: DateCardField,
   datetime: DateTimeCardField,

@@ -20,6 +20,7 @@ import Field from '@/components/list/Field.vue'
 import ListView from '@/components/list/ListView.vue'
 import { useRecordFilters } from '@/composables/useRecordFilters'
 import type { AccountFilters } from '@/resources/accounts'
+import { displayProject } from '@/resources/projects'
 
 import { ACCOUNT_SOURCE } from './accountSource'
 
@@ -51,6 +52,9 @@ const { filters } = useRecordFilters<AccountFilters>(
   { syncUrl: props.syncUrl },
 )
 
+/** Declared once, outside the template: see AccountMovementListView. */
+const PROJECT = { relationDisplay: displayProject }
+
 const list = useTemplateRef<{ reload(): Promise<void> }>('list')
 
 defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.resolve() })
@@ -74,6 +78,9 @@ defineExpose({ reload: (): Promise<void> => list.value?.reload() ?? Promise.reso
     <Field name="code" label="Code" sortable :width="15" :options="{ styling: 'code' }" />
 
     <Field name="name" label="Name" sortable />
+
+    <!-- Not sortable: the backend does not take `project` in `?ordering=`. -->
+    <Field name="project" widget="many2one" label="Project" :width="20" :options="PROJECT" />
 
     <Field
       name="balance"

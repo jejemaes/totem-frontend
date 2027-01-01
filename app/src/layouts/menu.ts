@@ -25,7 +25,17 @@ export const menu: MenuSection[] = [
   {
     label: 'Home',
     icon: 'pi pi-home',
-    items: [{ label: 'Dashboard', icon: 'pi pi-chart-bar', to: '/dashboard' }],
+    items: [
+      { label: 'Dashboard', icon: 'pi pi-chart-bar', to: '/dashboard' },
+      // Opens on the active projects: a filter in the link, not in the screen,
+      // so it shows in the bar and can be cleared there.
+      {
+        label: 'Projects',
+        icon: 'pi pi-briefcase',
+        to: '/project/projects?active=true',
+        permission: 'totem.project.read',
+      },
+    ],
   },
   {
     label: 'Contacts',
