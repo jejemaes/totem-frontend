@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { canAll } from '@/auth/permissions'
 import type { RecordAction } from '@/components/actions/actions'
 import { crumbState, type Crumb } from '@/components/breadcrumbs'
 import RecordEditor from '@/containers/RecordEditor.vue'
@@ -83,6 +84,24 @@ function openChart(id: string): void {
   void router.push({ name: 'accounting-budget-chart', params: { id }, state: crumbState(crumbs()) })
 }
 
+/**
+ * The project that generated the budget, where its name and activity are
+ * edited. As from AccountPage: the query is NOT carried, the trail leads here.
+ */
+function openProject(projectId: string): void {
+  void router.push({
+    name: 'project-edit',
+    params: { id: projectId },
+    state: crumbState(crumbs()),
+  })
+}
+
+/**
+ * Both scopes, as the project form's route requires: see AccountPage. Checked
+ * in `condition`, since `permission` names one scope.
+ */
+const canOpenProject = computed(() => canAll(['totem.project.read', 'totem.project.update']))
+
 function backToList(): void {
   void router.push(listRoute.value)
 }
@@ -98,6 +117,17 @@ const ACTIONS: RecordAction<BudgetDetail>[] = [
     icon: 'pi pi-chart-bar',
     permission: 'totem.budget.read',
     run: ([budget]) => openChart(budget.id),
+  },
+  {
+    key: 'project',
+    label: 'View Project',
+    icon: 'pi pi-briefcase',
+    permission: 'totem.project.read',
+    // The STORED record: a budget is linked to its project for good.
+    condition: (budget) => budget.project != null && canOpenProject.value,
+    run: ([budget]) => {
+      if (budget.project) openProject(budget.project.id)
+    },
   },
 ]
 </script>

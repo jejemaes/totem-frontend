@@ -23,6 +23,7 @@ import {
 import type { RelationFetch } from '@/components/form/fields/many2one'
 
 import type { AccountRef, Amount } from './accounts'
+import type { ProjectRef } from './projects'
 import type { UserRef } from './users'
 
 /**
@@ -136,6 +137,12 @@ export function budgetDisplayNames(ids: string[], signal?: AbortSignal): Promise
 
 /** What GET /accounting/budget/{id}/ returns. */
 export type BudgetDetail = BudgetRow & {
+  /**
+   * The project that generated it, or `null`. Read-only: set when the project
+   * generates it, never after. While set, the budget is LOCKED -- its name,
+   * user and activity are the project's, and a PATCH of them is a 422.
+   */
+  project: ProjectRef | null
   /** HTML, sanitised server-side. `null` when empty. */
   note: string | null
   create_date: string

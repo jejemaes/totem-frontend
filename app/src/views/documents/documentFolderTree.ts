@@ -46,7 +46,24 @@ export type FolderNode = {
     folderId: string | null
     /** The root of a rooted manager: neither moved nor deleted from here. */
     isRoot: boolean
+    /**
+     * The project that generated the folder, or `null`: its name is locked.
+     * The panel marks it with the Projects icon and offers no rename.
+     */
+    project: { code: string; name: string } | null
   }
+}
+
+/**
+ * What the node menu's edit entry says, or `null` for none: a rooted manager's
+ * root cannot be moved, a project's folder cannot be renamed -- both, and
+ * there is nothing left to edit. Its form opens with the same limits
+ * (`parentEditable`, and a name readonly on a project's folder).
+ */
+export function folderEditLabel(data: FolderNode['data']): string | null {
+  const renamable = data.project === null
+  if (data.isRoot) return renamable ? 'Rename' : null
+  return renamable ? 'Rename or move' : 'Move'
 }
 
 function folderNode(folder: DocumentFolderTreeNode, rootId: string | null): FolderNode {
@@ -55,7 +72,11 @@ function folderNode(folder: DocumentFolderTreeNode, rootId: string | null): Fold
     label: folder.name,
     icon: 'pi pi-folder',
     children: folder.children.map((child) => folderNode(child, rootId)),
-    data: { folderId: folder.id, isRoot: folder.id === rootId },
+    data: {
+      folderId: folder.id,
+      isRoot: folder.id === rootId,
+      project: folder.project ? { code: folder.project.code, name: folder.project.name } : null,
+    },
   }
 }
 
@@ -69,7 +90,7 @@ export function folderTreeNodes(
       key: ALL_DOCUMENTS_KEY,
       label: 'All documents',
       icon: 'pi pi-inbox',
-      data: { folderId: null, isRoot: false },
+      data: { folderId: null, isRoot: false, project: null },
     },
   ]
   if (!rootId) {
@@ -77,7 +98,7 @@ export function folderTreeNodes(
       key: NO_FOLDER_KEY,
       label: 'No folder',
       icon: 'pi pi-question-circle',
-      data: { folderId: null, isRoot: false },
+      data: { folderId: null, isRoot: false, project: null },
     })
   }
   return [...fixed, ...forest.map((folder) => folderNode(folder, rootId))]

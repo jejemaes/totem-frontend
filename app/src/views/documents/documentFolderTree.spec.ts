@@ -7,6 +7,7 @@ import {
   documentDragData,
   expandedFolderKeys,
   folderCrumbs,
+  folderEditLabel,
   folderFiltersFor,
   folderPath,
   folderSteps,
@@ -47,6 +48,29 @@ describe('folderTreeNodes', () => {
     expect(nodes.map((node) => node.key)).toEqual([ALL_DOCUMENTS_KEY, 'suppliers'])
     expect(nodes[1]?.data.isRoot).toBe(true)
     expect(nodes[1]?.children?.[0]?.data.isRoot).toBe(false)
+  })
+})
+
+describe('folder projects', () => {
+  const PROJECT = { id: 'p1', code: 'WEB', name: 'Website' }
+
+  it('carries the project of a folder onto its node, null for the others', () => {
+    const forest: DocumentFolderTreeNode[] = [
+      { id: 'web', name: 'Website', project: PROJECT, children: [] },
+      ...FOREST,
+    ]
+    const nodes = folderTreeNodes(forest, null)
+    expect(nodes[2]?.data.project).toEqual({ code: 'WEB', name: 'Website' })
+    expect(nodes[3]?.data.project).toBeNull()
+    expect(nodes[0]?.data.project).toBeNull()
+  })
+
+  it('offers no rename on a project folder, and nothing at all on a project root', () => {
+    const project = { code: 'WEB', name: 'Website' }
+    expect(folderEditLabel({ folderId: 'a', isRoot: false, project: null })).toBe('Rename or move')
+    expect(folderEditLabel({ folderId: 'a', isRoot: true, project: null })).toBe('Rename')
+    expect(folderEditLabel({ folderId: 'a', isRoot: false, project })).toBe('Move')
+    expect(folderEditLabel({ folderId: 'a', isRoot: true, project })).toBeNull()
   })
 })
 

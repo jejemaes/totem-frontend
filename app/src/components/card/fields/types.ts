@@ -28,6 +28,7 @@ export type CardWidget =
   | 'boolean'
   | 'integer'
   | 'float'
+  | 'monetary'
   | 'selection'
   | 'date'
   | 'datetime'
